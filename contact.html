@@ -15,6 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
 
+<script src="config.js"></script>
 <script src="products-data.js"></script>
 <script src="site-content.js"></script>
 <script src="cart.js"></script>
@@ -454,8 +455,31 @@ Object.keys(CF_VALIDATORS).forEach(id => {
   el.addEventListener("input", () => { if (el.classList.contains("invalid")) cfValidateField(id); });
 });
 
-function submitContactForm(){
-  const userId = (typeof Auth !== "undefined" && Auth.isLoggedIn()) ? Auth.currentUser().id : "guest";
+async function submitContactForm(){
+  const btn = document.getElementById("cf-submit");
+  const user = (typeof Auth !== "undefined" && Auth.isLoggedIn()) ? Auth.currentUser() : null;
+  const name = document.getElementById("cf-name").value.trim() || (user ? `${user.firstName} ${user.lastName}`.trim() : "");
+  const emailVal = document.getElementById("cf-email").value.trim() || (user ? user.email : "");
+  if (!ALT_API.configured()){
+    alert("Our message service isn't connected yet — please email or call us using the details on this page.");
+    return;
+  }
+  btn.disabled = true;
+  let result;
+  try {
+    result = await ALT_API.post("/api/contact", {
+      name, email: emailVal,
+      subject: document.getElementById("cf-subject").value,
+      message: document.getElementById("cf-message").value.trim(),
+    });
+  } catch (e) { result = { ok: false }; }
+  btn.disabled = false;
+  if (!result.ok){
+    alert((result.data && result.data.error) || "We couldn't send your message right now. Please try again or email us directly.");
+    return;
+  }
+  // Sent for real — keep the local copy only so signed-in customers still see it in their dashboard history.
+  const userId = user ? user.id : "guest";
   const key = "alt_tickets_v1";
   const all = JSON.parse(localStorage.getItem(key) || "{}");
   const tickets = all[userId] || [];
