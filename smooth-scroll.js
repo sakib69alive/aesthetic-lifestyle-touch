@@ -28,3 +28,24 @@
   window.addEventListener("scroll", function(){ if (!ticking){ ticking = true; requestAnimationFrame(update); } }, { passive: true });
   update();
 })();
+
+/* ---------------- SMOOTH JUMP TO SECTIONS (click only) ----------------
+   Same behaviour the Home page has, now on every page: clicking an in-page link (#section) glides
+   there. It only reacts to a CLICK — ordinary wheel / touch / keyboard scrolling is never touched
+   (a site-wide scroll-behavior:smooth made wheel scrolling feel stuck, so it stays off). */
+(function(){
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  document.addEventListener("click", function(e){
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a) return;
+    var href = a.getAttribute("href");
+    if (!href || href.length < 2 || a.hasAttribute("data-no-smooth")) return;
+    var target;
+    try { target = document.querySelector(href); } catch (err) { return; }   // not a valid selector
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ behavior: reduce.matches ? "auto" : "smooth", block: "start" });
+    if (history.pushState) history.pushState(null, "", href);
+  });
+})();

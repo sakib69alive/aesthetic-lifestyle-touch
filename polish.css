@@ -29,3 +29,7 @@ body{
     radial-gradient(60vmax 42vmax at -8% -6%, rgba(201,194,180,0.09), rgba(201,194,180,0) 70%),
     radial-gradient(52vmax 40vmax at 108% 2%, rgba(120,140,160,0.09), rgba(120,140,160,0) 70%);
 }
+
+/* anchors / scrollIntoView stop below the fixed header instead of under it */
+html{ scroll-padding-top: 96px; }
+@media (max-width: 767px){ html{ scroll-padding-top: 88px; } }
