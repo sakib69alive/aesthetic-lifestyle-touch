@@ -239,6 +239,14 @@ const Cart = {
       this.showCouponFeedback("Enter a code to apply.", "error");
       return;
     }
+    // With a server, coupons are checked there when the order is placed (they are not in this browser).
+    if (typeof ALT_API !== "undefined" && ALT_API.configured()){
+      this.coupon = trimmed;
+      this.save();
+      this.updateSummaryUI();
+      this.showCouponFeedback("Code added — we check it when you place your order.", "success");
+      return;
+    }
     const adminCoupon = getAdminCoupon(trimmed);
     if (adminCoupon){
       const subtotal = this.totals ? this.lines().reduce((sum, { line, product }) => sum + line.qty * (product.salePrice || product.price), 0) : 0;

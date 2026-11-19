@@ -187,6 +187,8 @@ function createOrder(payload){
     unitPrice: product.salePrice || product.price,
   }));
 
+  // Amounts the server decided win over the browser's own arithmetic.
+  const sb = (key, fallback) => (payload.serverOrder && payload.serverOrder.breakdown && typeof payload.serverOrder.breakdown[key] === "number") ? payload.serverOrder.breakdown[key] : fallback;
   const order = {
     id,
     invoiceNumber: `INV-${id.replace("ALT-", "")}`,
@@ -198,13 +200,13 @@ function createOrder(payload){
     billingAddress: payload.billingSameAsShipping ? payload.shippingAddress : (payload.billingAddress || payload.shippingAddress),
     billingSameAsShipping: !!payload.billingSameAsShipping,
     items,
-    subtotal: payload.totals.subtotal,
-    discount: payload.totals.discount,
+    subtotal: sb("subtotal", payload.totals.subtotal),
+    discount: sb("discount", payload.totals.discount),
     couponCode: payload.coupon || null,
-    shipping: payload.totals.shipping,
-    tax: payload.totals.tax,
+    shipping: sb("shipping", payload.totals.shipping),
+    tax: sb("tax", payload.totals.tax),
     pointsRedeemed: payload.redeemedPoints || 0,
-    pointsDiscount: payload.totals.pointsDiscount || 0,
+    pointsDiscount: sb("pointsDiscount", payload.totals.pointsDiscount || 0),
     total: payload.serverOrder ? payload.serverOrder.total : payload.totals.total,
     serverOrderId: payload.serverOrder ? payload.serverOrder.orderId : null,
     paymentMethod: payload.paymentMethod,

@@ -795,6 +795,15 @@ const DELIVERY_METHODS = [
    price. districtSelect is declared further down this same script, but
    these are only ever called from event handlers, by which point it's
    already initialized. */
+/* Values the server decides (delivery options + prices, free-shipping threshold, wallet numbers, points). */
+const serverCheckout = { loaded: false, threshold: 0, wallets: {}, points: null };
+function maxServerPoints(totalBeforePoints){
+  const balance = serverCheckout.points || 0;
+  if (balance < 100) return 0;
+  return Math.max(0, Math.min(balance, Math.floor((Math.round(totalBeforePoints * 100) - 1) / 100)));
+}
+function walletNumberFor(id){ return serverCheckout.wallets[id] || getWalletNumber(id); }
+
 function currentZone(){
   return (districtSelect.value || "").trim() === "Dhaka" ? "dhaka" : "outside";
 }
@@ -805,7 +814,7 @@ function zonePrice(m){
 /* Shipping is waived once the post-discount subtotal clears the admin-
    configured free-shipping threshold (0 = disabled). */
 function computeShipping(deliveryPrice, afterDiscount){
-  const threshold = getFreeShippingThreshold();
+  const threshold = serverCheckout.loaded ? (Number(serverCheckout.threshold) || 0) : getFreeShippingThreshold();
   if (threshold > 0 && afterDiscount >= threshold) return 0;
   return deliveryPrice;
 }
@@ -850,7 +859,9 @@ function computeCheckoutTotals(){
 
   let redeemedPoints = 0;
   let pointsDiscount = 0;
-  if (checkoutState.redeemPoints && typeof Auth !== "undefined" && Auth.isLoggedIn() && typeof maxRedeemablePoints === "function"){
+  if (serverCheckout.points !== null){
+    if (checkoutState.redeemPoints){ redeemedPoints = maxServerPoints(preRewardTotal); pointsDiscount = redeemedPoints; }
+  } else if (checkoutState.redeemPoints && typeof Auth !== "undefined" && Auth.isLoggedIn() && typeof maxRedeemablePoints === "function"){
     redeemedPoints = maxRedeemablePoints(Auth.currentUser().id, preRewardTotal);
     pointsDiscount = pointsToBDT(redeemedPoints);
   }
@@ -1036,7 +1047,7 @@ function syncPaymentFields(){
   document.getElementById("cod-note").style.display = method.group === "cod" ? "block" : "none";
   if (method.group === "wallet"){
     document.getElementById("wallet-method-name").textContent = method.label;
-    document.getElementById("wallet-send-number").textContent = getWalletNumber(method.id) || "Number not set yet — contact support.";
+    document.getElementById("wallet-send-number").textContent = walletNumberFor(method.id) || "Number not set yet — contact support.";
     document.getElementById("wallet-amount-hint").textContent = bdt(computeCheckoutTotals().total);
   }
 }
@@ -1175,7 +1186,15 @@ function renderSummary(){
    enough points to redeem — nothing to distract with otherwise. */
 function renderRewardsRedeemToggle(){
   const wrap = document.getElementById("rewards-redeem-wrap");
-  // Points redemption is not supported by the server yet — keep it hidden so totals match.
+  if (serverCheckout.points !== null){
+    const t = computeCheckoutTotals();
+    const available = maxServerPoints(t.subtotal - t.discount + t.shipping + t.tax);
+    if (available <= 0){ wrap.style.display = "none"; checkoutState.redeemPoints = false; return; }
+    wrap.style.display = "block";
+    document.getElementById("rewards-redeem-label").textContent = `Use ${available} reward points (${bdt(available)} off)`;
+    document.getElementById("rewards-redeem-toggle").checked = checkoutState.redeemPoints;
+    return;
+  }
   wrap.style.display = "none"; checkoutState.redeemPoints = false; return;
   if (typeof Auth === "undefined" || !Auth.isLoggedIn() || typeof maxRedeemablePoints !== "function"){
     wrap.style.display = "none";
@@ -1283,7 +1302,9 @@ async function createServerOrder(payload, method){
     customer: payload.customer,
     shippingAddress: payload.shippingAddress,
     deliveryMethod: payload.deliveryMethod,
-    paymentMethod: method.group === "online" ? "online" : "cod",
+    paymentMethod: method.group === "online" ? "online" : method.group === "wallet" ? method.id : "cod",
+    walletTransactionId: method.group === "wallet" ? ((payload.paymentVerification && payload.paymentVerification.customerTxnId) || "") : undefined,
+    points: payload.redeemedPoints || 0,
     couponCode: payload.coupon || "",
     notes: payload.notes || "",
   };
@@ -1294,7 +1315,7 @@ async function createServerOrder(payload, method){
   const tokens = readMap(ORDER_TOKENS_KEY);
   tokens[res.data.orderId] = res.data.token;
   writeMap(ORDER_TOKENS_KEY, tokens);
-  return { ok: true, orderId: res.data.orderId, total: res.data.total };
+  return { ok: true, orderId: res.data.orderId, total: res.data.total, breakdown: res.data };
 }
 
 /* Local mirror of the server order so the customer's dashboard, invoice and
@@ -1302,7 +1323,7 @@ async function createServerOrder(payload, method){
 function finalizeOrder(payload, created, opts){
   let order = allOrders().find(o => o.serverOrderId === created.orderId);
   if (!order){
-    const result = createOrder(Object.assign({}, payload, { serverOrder: { orderId: created.orderId, total: created.total } }));
+    const result = createOrder(Object.assign({}, payload, { redeemedPoints: 0, serverOrder: { orderId: created.orderId, total: created.total, breakdown: created.breakdown || null } }));
     if (!result.ok){ showStateView("view-failure"); return; }
     order = result.order;
   }
@@ -1505,6 +1526,29 @@ if (window.matchMedia("(min-width: 1024px)").matches && !window.matchMedia("(pre
 /* ================================================================
    INIT
    ================================================================ */
+async function loadServerCheckoutSettings(){
+  if (!ALT_API.configured()) return;
+  try {
+    const res = await ALT_API.get("/api/checkout/settings");
+    if (res.ok && res.data.settings){
+      const s = res.data.settings;
+      DELIVERY_METHODS.length = 0;
+      (s.deliveryMethods || []).forEach(m => DELIVERY_METHODS.push(m));
+      if (!DELIVERY_METHODS.some(m => m.id === checkoutState.delivery) && DELIVERY_METHODS.length) checkoutState.delivery = DELIVERY_METHODS[0].id;
+      serverCheckout.threshold = s.freeShippingThreshold;
+      serverCheckout.wallets = s.walletNumbers || {};
+      serverCheckout.loaded = true;
+      PAYMENT_METHODS.forEach(m => { if (m.group === "wallet") m.disabled = !serverCheckout.wallets[m.id]; });
+    }
+  } catch (e) { /* keep the built-in defaults */ }
+  if (Auth.isLoggedIn()){
+    try {
+      const r = await ALT_API.get("/api/me/loyalty");
+      if (r.ok) serverCheckout.points = Number(r.data.points) || 0;
+    } catch (e) { /* no points shown */ }
+  }
+}
+
 function initCheckout(){
   /* Checkout now requires an account — no more guest orders. Bounce
      straight to login before rendering anything; account.html sends
@@ -1524,6 +1568,9 @@ function initCheckout(){
   renderStepper();
   updateContextualCTA();
   renderSummary();
+  loadServerCheckoutSettings().then(() => {
+    renderDeliveryCards(); renderPaymentCards(); syncPaymentFields(); renderSummary();
+  });
 
   const saved = JSON.parse(localStorage.getItem("alt_saved_address") || "null");
   if (saved){
