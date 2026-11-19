@@ -12,8 +12,17 @@ const express = require("express");
 const { randomUUID } = require("node:crypto");
 const { db, insertTransaction, getTransaction, markTransactionStatus } = require("../db");
 
-const { atomic } = require("../store");
+const { atomic, expireOnlineOrders } = require("../store");
 const router = express.Router();
+
+db.exec(`CREATE TABLE IF NOT EXISTS payment_reconciliation (
+  tran_id TEXT PRIMARY KEY REFERENCES transactions(tran_id),
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  reason TEXT NOT NULL,
+  refunded_at INTEGER,
+  refund_reference TEXT,
+  created_at INTEGER NOT NULL
+)`);
 
 const isLive = String(process.env.SSLCOMMERZ_IS_LIVE).toLowerCase() === "true";
 const GATEWAY_HOST = isLive ? "https://securepay.sslcommerz.com" : "https://sandbox.sslcommerz.com";
@@ -30,23 +39,27 @@ router.post("/init", async (req, res) => {
   if (!credentialsConfigured()){
     return res.status(503).json({ ok: false, error: "SSLCommerz credentials aren't set up yet — see server/.env.example." });
   }
+  let boundTranId;
   try {
     const { orderId } = req.body || {};
     if (typeof orderId !== "string" || !/^[a-f0-9-]{36}$/.test(orderId)){
       return res.status(400).json({ ok: false, error: "Invalid order ID." });
     }
+    expireOnlineOrders();
     const tranId = randomUUID().replaceAll("-", "");
     const order = atomic(() => {
       const row = db.prepare("SELECT * FROM orders WHERE id = ? AND payment_method = 'online' AND status = 'pending' AND payment_status = 'unpaid'").get(orderId);
       if (!row) return null;
-      if (db.prepare("SELECT 1 FROM order_payments WHERE order_id = ?").get(orderId)) return null;
+      const active = db.prepare("SELECT status FROM order_payments JOIN transactions USING(tran_id) WHERE order_payments.order_id = ?").get(orderId);
+      if (active && active.status !== "pending") return null;
       if (!Number.isSafeInteger(row.total_minor) || row.total_minor <= 0) throw new Error("Invalid stored total.");
       const customer = JSON.parse(row.details).customer;
       insertTransaction({ orderId, tranId, amount: row.total_minor / 100, customerName: customer.name, customerEmail: customer.email, customerPhone: customer.phone, purpose: "order" });
-      db.prepare("INSERT INTO order_payments VALUES (?,?)").run(orderId, tranId);
+      db.prepare("INSERT INTO order_payments VALUES (?,?) ON CONFLICT(order_id) DO UPDATE SET tran_id = excluded.tran_id").run(orderId, tranId);
       return row;
     });
     if (!order) return res.status(409).json({ ok: false, error: "Order unavailable for payment." });
+    boundTranId = tranId;
     const { name, email, phone } = JSON.parse(order.details).customer;
 
     const payload = new URLSearchParams({
@@ -74,20 +87,17 @@ router.post("/init", async (req, res) => {
 
     const resp = await fetch(`${GATEWAY_HOST}/gwprocess/v4/api.php`, { method: "POST", body: payload, signal: AbortSignal.timeout(15000) });
     const data = await resp.json();
-    if (resp.ok && data.status === "FAILED") {
-      atomic(() => {
-        db.prepare("DELETE FROM order_payments WHERE tran_id = ?").run(tranId);
-        markTransactionStatus(tranId, "failed");
-      });
-    }
-    if (!resp.ok || data.status !== "SUCCESS" || !data.GatewayPageURL){
-      return res.status(502).json({ ok: false, error: "SSLCommerz rejected the session." });
-    }
+    if (!resp.ok || data.status !== "SUCCESS" || !data.GatewayPageURL) throw new Error("Gateway rejected initialization");
     const gateway = new URL(data.GatewayPageURL);
-    if (gateway.origin !== GATEWAY_HOST) return res.sendStatus(502);
+    if (gateway.origin !== GATEWAY_HOST) throw new Error("Invalid gateway URL");
+    if (!db.prepare("SELECT 1 FROM order_payments WHERE tran_id = ?").get(tranId)) return res.sendStatus(409);
     res.json({ ok: true, gatewayUrl: gateway.href });
-  } catch (err) {
-    res.status(502).json({ ok: false, error: "Could not initialize payment." });
+  } catch {
+    if (boundTranId){
+      try { db.prepare("DELETE FROM order_payments WHERE tran_id = ?").run(boundTranId); }
+      catch { return res.sendStatus(500); }
+    }
+    return res.status(502).json({ ok: false, error: "Could not initialize payment." });
   }
 });
 
@@ -112,6 +122,9 @@ async function handleGatewayCallback(req, res, outcome){
   try {
     const transaction = getTransaction(tranId);
     if (!transaction) return res.sendStatus(404);
+    if (!ipn && outcome !== "success" && transaction.status === "pending"){
+      db.prepare("DELETE FROM order_payments WHERE tran_id = ?").run(tranId);
+    }
     if (ipn && transaction.status !== "pending") return res.sendStatus(409);
     if (outcome === "success" && transaction.status !== "pending" &&
         (transaction.status !== "success" || transaction.val_id !== valId)) return res.sendStatus(409);
@@ -124,13 +137,18 @@ async function handleGatewayCallback(req, res, outcome){
         validation.tran_id === tranId && validation.currency === "BDT" && transaction.currency === "BDT" && amountMatches;
       if (!verified) return res.sendStatus(422);
       const settled = atomic(() => {
-        const bound = db.prepare("SELECT order_id FROM order_payments WHERE tran_id = ?").get(tranId);
+        const order = db.prepare("SELECT id, status FROM orders WHERE id = ? AND payment_method = 'online'").get(transaction.order_id);
         const current = getTransaction(tranId);
-        if (!bound || current.status !== "pending") return false;
+        if (!order || current.status !== "pending") return false;
         const changed = db.prepare(`UPDATE orders SET payment_status = 'paid', status = 'confirmed'
           WHERE id = ? AND status = 'pending' AND payment_status = 'unpaid' AND total_minor = ?`)
-          .run(bound.order_id, Math.round(expected * 100)).changes;
-        if (changed !== 1) return false;
+          .run(order.id, Math.round(expected * 100)).changes;
+        if (changed === 1){
+          db.prepare("INSERT INTO order_payments VALUES (?,?) ON CONFLICT(order_id) DO UPDATE SET tran_id = excluded.tran_id").run(order.id, tranId);
+        } else {
+          const reason = order.status === "cancelled" ? "cancelled_order" : "additional_payment";
+          db.prepare("INSERT INTO payment_reconciliation (tran_id,order_id,reason,created_at) VALUES (?,?,?,?)").run(tranId, order.id, reason, Date.now());
+        }
         markTransactionStatus(tranId, "success", {
           valId, cardType: validation.card_type, bankTranId: validation.bank_tran_id,
         });

@@ -1,10 +1,15 @@
 const express = require("express");
 const { randomUUID } = require("node:crypto");
 const { db } = require("../db");
-const { createOrder, field, email, hash } = require("../store");
+const { createOrder, field, email, hash, readProducts } = require("../store");
 
+const { currentCustomer } = require("./customer");
 const router = express.Router();
-router.post("/orders", (req, res) => res.status(201).json(createOrder(req.body || {})));
+router.get("/products", (req, res) => res.json({ ok: true, products: readProducts() }));
+router.post("/orders", (req, res) => {
+  const customer = req.get("origin") === req.app.locals.siteOrigin ? currentCustomer(req) : null;
+  res.status(201).json(createOrder(req.body || {}, customer?.id));
+});
 
 router.get("/orders/:id/status", (req, res) => {
   const token = field(req.query.token, 43, "status token");

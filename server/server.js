@@ -4,6 +4,7 @@ const cors = require("cors");
 const paymentRoutes = require("./routes/payment");
 const storeRoutes = require("./routes/store");
 const adminRoutes = require("./routes/admin");
+const { customerRoutes, meRoutes } = require("./routes/customer");
 
 const app = express();
 app.disable("x-powered-by");
@@ -48,12 +49,15 @@ app.post("/api/orders", createLimit);
 app.use("/api/contact", limit(5, 60000));
 app.use("/api/admin/login", limit(12, 15 * 60000));
 app.use("/api/payment/init", limit(15, 60000));
+const customerAuthLimit = limit(12, 15 * 60000);
+app.post(["/api/customer/signup", "/api/customer/login", "/api/customer/password-reset", "/api/customer/password-reset/confirm"], customerAuthLimit);
 app.use(express.json({ limit: "50kb" }));
 app.use(express.urlencoded({ extended: false, limit: "16kb", parameterLimit: 40 }));
 
 app.use("/api/payment", paymentRoutes);
 app.use("/api/admin", adminRoutes);
-app.use("/api", storeRoutes);
+app.use("/api/customer", customerRoutes);
+app.use("/api", meRoutes, storeRoutes);
 app.get("/api/health", (req, res) => res.json({ ok: true }));
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
@@ -63,6 +67,13 @@ app.use((error, req, res, next) => {
 });
 
 if (require.main === module) {
+  const { expireOnlineOrders } = require("./store");
+  const sweep = () => {
+    try { expireOnlineOrders(); }
+    catch { console.error("Could not expire online orders."); }
+  };
+  sweep();
+  setInterval(sweep, 15000).unref();
   const port = process.env.PORT || 4000;
   app.listen(port, () => console.log(`Store API listening on port ${port}`));
 }

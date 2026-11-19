@@ -1,6 +1,6 @@
 # Aesthetic Lifestyle Touch Store API
 
-Use Node.js 24.7 or newer. Run npm ci and npm start from server/. Copy .env.example to .env outside version control and set the storefront origin, public API URL, and persistent DATABASE_PATH. Serve the API over HTTPS under the storefront origin or a same-site HTTPS subdomain. If using a reverse proxy, configure TRUST_PROXY=1 only when the API receives traffic exclusively through a trusted single-hop proxy that overwrites forwarded headers.
+Use Node.js 24.7 or newer. Run npm ci and npm start from server/. Copy .env.example to .env outside version control and set the storefront origin, public API URL, and persistent DATABASE_PATH. Both cookies are SameSite=Strict. Serve the storefront and API over HTTPS on the same registrable domain, for example shop.x.com and api.x.com. For split origins, use credentialed fetch calls and set SITE_BASE_URL to the actual storefront origin. Set TRUST_PROXY=1 only when the API is reachable exclusively through a trusted single-hop proxy that overwrites forwarded headers. Then per-IP rate limits use the client IP.
 
 ## Admin setup
 
@@ -21,10 +21,38 @@ A changed hash for the same email revokes that account's active sessions at star
 
 - POST /api/orders accepts product IDs, quantities, optional color and size, customer and address data, delivery method (standard or express), and payment method (cod or online). The response contains orderId, total in BDT and a random token. Keep the token private and store it by order ID.
 - GET /api/orders/:id/status?token=... returns status and paymentStatus. Avoid logging the status token. GET status can be polled after the browser returns to checkout with orderId.
-- POST /api/payment/init accepts orderId and returns gatewayUrl. It uses the stored order total. Start it only after order creation. A definitive gateway initialization rejection permits retry. After an ambiguous gateway or network error, reconcile the existing transaction before starting another payment. A browser return from fail or cancel does not settle the transaction.
+- POST /api/payment/init accepts orderId and returns gatewayUrl. It uses the stored order total. Start it only after order creation. An unsuccessful init or browser fail/cancel releases the current attempt. Retry uses the same order ID with a fresh gateway transaction. Unpaid online orders expire after 30 minutes and release inventory. Earlier attempts remain available for verification. The first verified payment can settle an active order. Verified duplicate or post-cancellation charges appear in the admin reconciliation queue for refund.
 - POST /api/contact saves a support ticket. The admin can retrieve it from GET /api/admin/tickets.
 - POST /api/admin/login accepts email and password. Use credentialed requests and the configured storefront origin. Admin order and ticket lists accept offset, and each page contains up to 100 results. PATCH /api/admin/orders/:id/status advances the order. POST /api/admin/logout clears the session.
 
-The initial products are the storefront's demo catalog. Replace demo pricing and stock before taking real orders. Existing inventory counts are preserved on restart. Checkout currently supports WELCOME10, the existing 8% checkout tax rule, and standard/express delivery. Confirm the store's pricing rules before launch.
+The initial products are the storefront's demo catalog. Replace demo pricing and stock before taking real orders. Existing inventory counts are preserved on restart. Checkout seeds WELCOME10 and accepts active server-managed coupons. It retains the existing 8% checkout tax rule, and standard/express delivery. Confirm the store's pricing rules before launch.
 
 Set SSLCOMMERZ_STORE_ID and SSLCOMMERZ_STORE_PASSWD from the merchant console. Use SSLCommerz sandbox and a publicly reachable HTTPS callback URL for the gateway integration test. Keep SSLCOMMERZ_IS_LIVE=false until the storefront, owner device, and gateway pass the launch checks.
+
+## Round 2 endpoints
+
+| Endpoint | Input and result |
+| --- | --- |
+| GET /api/products | Lists enabled products with inventories and prices from SQLite. |
+| GET and POST /api/admin/products | Includes disabled products. Create with name, price, stock and optional salePrice, colors, sizes and enabled. |
+| PATCH /api/admin/products/:id | Updates supplied catalog fields. A supplied stock is the new available count. |
+| GET and POST /api/admin/coupons | Lists or creates coupons with code, type, value, optional minPurchase, maxDiscount, expiry, usageLimit and customerId. Expiry is Unix milliseconds. Prices and amount caps are BDT. Percentage value is 0–100. |
+| PATCH /api/admin/coupons/:code | Disable with enabled set to false. |
+| GET /api/admin/payment-reconciliation | Lists verified extra or late payments that need reconciliation. |
+| POST /api/admin/payment-reconciliation/:tranId/refund | Records a completed external refund reference for the reconciled payment. |
+| POST /api/admin/orders/:id/refund | Records a completed external full refund reference for a paid order that was returned or has yet to ship. |
+| POST /api/customer/signup, /login, /logout | Signup takes name, email and password. Login takes email and password. Signup and login issue a cookie. |
+| POST /api/customer/password-reset and /password-reset/confirm | Request with email. Confirm with token and new password. Confirmation invalidates existing sessions. |
+| GET /api/me, /api/me/orders | Customer profile and orders owned by the current cookie. Pass credentials and place orders through the configured storefront origin to link them. Guest and old local orders remain separate. |
+| GET /api/me/loyalty, /api/me/scratch-cards, /api/me/returns | Customer points history, scratch cards and return history. |
+| POST /api/me/scratch-cards/:orderId/claim | Claims the card once after the return window, provided the order is still delivered and paid. |
+| POST /api/me/orders/:orderId/return | Request a full order return with reason within 14 days of paid delivery. |
+| GET /api/admin/returns, PATCH /api/admin/returns/:orderId | List requests or update a pending one to approved or rejected. Mark an approved order returned on receipt. |
+
+Mark an order delivered only after handover. For COD this records payment as collected in the same transaction. Refund endpoints record actions the merchant already performed with the gateway or another approved channel. Returned stock requires an explicit inventory update after inspection.
+
+Checkout takes optional points. Signed-in customers can redeem from 100 points at 1 BDT each without reducing the amount due to zero. Delivery awards a point for every 100 BDT paid and a scratch card. Cancellation or a recorded full refund reverses points and releases coupon usage for that order. Scratch card prizes use the storefront default pool. Unclaimed cards are ineligible while the return is pending or approved.
+
+## Transactional reset email
+
+Set RESET_EMAIL_WEBHOOK_URL to your trusted HTTPS mail service and RESET_EMAIL_WEBHOOK_SECRET to its bearer credential. The API POSTs a JSON object with to and resetUrl. Configure the webhook to send that link to the supplied recipient. The link goes to account.html with reset_token in the URL fragment. The storefront reads it, clears the fragment and submits the new password to the confirmation endpoint. Tokens expire after 20 minutes and are consumed once. Without a configured webhook the request endpoint returns 503.
