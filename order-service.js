@@ -458,3 +458,37 @@ function validateCheckoutPayload(payload){
   if (t.total == null || t.total < 0) errors.push("Order total is invalid.");
   return { ok: errors.length === 0, errors };
 }
+
+/* ================================================================
+   SERVER STATUS SYNC
+   Orders placed through the server keep a status token in this browser
+   (alt_order_tokens_v1). Ask the server for the latest status/payment of each
+   open order so the customer sees what the store set from the admin panel.
+   Resolves true when something changed. Safe to call when the API isn't configured.
+   ================================================================ */
+const SERVER_STATUS_TO_LABEL = { paid: "Paid", unpaid: null };
+async function syncServerOrderStatuses(){
+  if (typeof ALT_API === "undefined" || !ALT_API.configured()) return false;
+  let tokens = {};
+  try { tokens = JSON.parse(localStorage.getItem("alt_order_tokens_v1") || "{}") || {}; } catch (e) { return false; }
+  const open = allOrders().filter(o => o.serverOrderId && tokens[o.serverOrderId] && !["delivered", "cancelled", "returned", "refunded"].includes(o.status));
+  let changed = false;
+  for (const order of open){
+    try {
+      const res = await ALT_API.get(`/api/orders/${encodeURIComponent(order.serverOrderId)}/status?token=${encodeURIComponent(tokens[order.serverOrderId])}`);
+      if (!res.ok) continue;
+      const { status, paymentStatus } = res.data;
+      if (status && status !== order.status){
+        // advanceOrderStatus keeps the timeline, notifications, stock and rewards logic in one place.
+        advanceOrderStatus(order, status);
+        changed = true;
+      }
+      if (paymentStatus === "paid" && order.paymentStatus !== "Paid"){
+        order.paymentStatus = "Paid";
+        saveOrder(order);
+        changed = true;
+      }
+    } catch (e) { /* offline — try next time */ }
+  }
+  return changed;
+}
