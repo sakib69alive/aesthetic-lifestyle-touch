@@ -848,7 +848,7 @@ function productCardHTMLMobile(p, i){
         <h2 class="pm-name">${p.name}</h2>
         <p class="pm-rating"><span style="color:var(--alt-black)">${starString(p.rating)}</span> ${p.rating} (${p.reviews})</p>
         <div class="pm-bottom">
-          <span class="pm-price">${bdt(p.price)}</span>
+          <span class="pm-price">${bdt(p.salePrice || p.price)}${p.salePrice ? ` <s style="opacity:.5;font-size:.85em">${bdt(p.price)}</s>` : ""}</span>
           <button class="pm-add" data-action="addcart" ${soldOut ? "disabled" : ""} aria-label="Add ${p.name} to cart">
             ${soldOut ? "Sold Out" : "+ Add"}
           </button>
@@ -891,7 +891,7 @@ function productCardHTML(p){
       <div class="mt-4">
         <div class="flex items-start justify-between gap-2">
           <h3 class="font-display text-[15px] font-medium leading-snug">${p.name}</h3>
-          <span class="font-mono text-sm shrink-0">${bdt(p.price)}</span>
+          <span class="font-mono text-sm shrink-0">${bdt(p.salePrice || p.price)}${p.salePrice ? ` <s style="opacity:.5;font-size:.85em">${bdt(p.price)}</s>` : ""}</span>
         </div>
         <p class="text-[13px] text-[var(--alt-muted)] mt-1 leading-snug">${p.desc}</p>
         <p class="text-[11px] text-[var(--alt-muted)] mt-2 font-mono">
@@ -1125,7 +1125,7 @@ function openQuickView(id){
 
   document.getElementById("modal-name").textContent = p.name;
   document.getElementById("modal-rating").innerHTML = `<span style="color:var(--alt-black)">${starString(p.rating)}</span> ${p.rating} · ${p.reviews} reviews`;
-  document.getElementById("modal-price").textContent = bdt(p.price);
+  document.getElementById("modal-price").textContent = p.salePrice ? `${bdt(p.salePrice)} (was ${bdt(p.price)})` : bdt(p.price);
   document.getElementById("modal-desc").textContent = p.desc;
   document.getElementById("qty-value").textContent = "1";
 

@@ -162,7 +162,62 @@ function saveProductExtras(list){ localStorage.setItem(PRODUCT_EXTRAS_KEY, JSON.
 
 /* Every product, overrides applied, minus anything admin deleted — used by
    admin.html/cms.html so they can see and manage drafts/archived items too. */
+/* ================================================================
+   SERVER CATALOG (when config.js has an API address)
+   The server owns price, stock, visibility and (as the API grows) names, photos, tags.
+   It is cached in this browser so every page can read it synchronously; the static
+   list above is only the starting content / offline fallback. A product the server
+   does not list is hidden; a product only the server has gets safe defaults.
+   ================================================================ */
+const SERVER_CATALOG_KEY = "alt_server_catalog_v1";
+function serverCatalogOn(){ return typeof ALT_API !== "undefined" && ALT_API.configured(); }
+function serverCatalog(){
+  try {
+    const c = JSON.parse(localStorage.getItem(SERVER_CATALOG_KEY) || "null");
+    return c && Array.isArray(c.products) && c.products.length ? c.products : null;
+  } catch (e) { return null; }
+}
+function mergeServerProduct(base, sp){
+  const p = Object.assign({}, base);
+  ["name", "brand", "price", "stock", "desc", "img", "rating", "reviews"].forEach(k => { if (sp[k] !== undefined && sp[k] !== null) p[k] = sp[k]; });
+  if (Object.prototype.hasOwnProperty.call(sp, "badge")) p.badge = sp.badge;
+  if (sp.salePrice) p.salePrice = sp.salePrice; else delete p.salePrice;
+  ["colors", "sizes", "tags"].forEach(k => { if (Array.isArray(sp[k]) && sp[k].length) p[k] = sp[k]; });
+  if (sp.specs && typeof sp.specs === "object" && Object.keys(sp.specs).length) p.specs = sp.specs;
+  if (Array.isArray(sp.gallery) && sp.gallery.length) p.gallery = sp.gallery;
+  else if (sp.img) p.gallery = [p.img, CONTEXT_IMG, DETAIL_IMG];
+  return p;
+}
+function serverOnlyBase(sp){
+  return { id: sp.id, name: sp.name, brand: "Aesthetic Lifestyle Touch", price: sp.price, rating: 0, reviews: 0, stock: sp.stock, tags: ["new-arrivals"],
+    badge: null, desc: "", img: CONTEXT_IMG, gallery: [CONTEXT_IMG, CONTEXT_IMG, DETAIL_IMG], colors: sp.colors || [], specs: {} };
+}
+async function refreshServerCatalog(){
+  if (!serverCatalogOn()) return;
+  try {
+    const res = await ALT_API.get("/api/products");
+    if (!res.ok || !Array.isArray(res.data.products)) return;
+    let prev = null;
+    try { prev = JSON.parse(localStorage.getItem(SERVER_CATALOG_KEY) || "null"); } catch (e) { prev = null; }
+    const changed = !prev || JSON.stringify(prev.products) !== JSON.stringify(res.data.products);
+    localStorage.setItem(SERVER_CATALOG_KEY, JSON.stringify({ at: Date.now(), products: res.data.products }));
+    // Repaint once when the data changed — only on browsing pages (never mid-checkout/admin), at most 3 times a minute.
+    const page = location.pathname.split("/").pop() || "Home.html";
+    if (changed && ["Home.html", "store.html", "product.html", "collections.html", "wishlist.html"].includes(page)){
+      const key = "alt_catalog_reloads", now = Date.now();
+      let log = [];
+      try { log = JSON.parse(sessionStorage.getItem(key) || "[]").filter(t => now - t < 60000); } catch (e) { log = []; }
+      if (log.length < 3){ log.push(now); try { sessionStorage.setItem(key, JSON.stringify(log)); } catch (e) { /* ignore */ } location.reload(); }
+    }
+  } catch (e) { /* offline — keep the cached or built-in catalog */ }
+}
+
 function getAllProductsWithOverrides(){
+  const srv = serverCatalogOn() ? serverCatalog() : null;
+  if (srv){
+    const staticById = new Map(PRODUCTS.map(p => [p.id, p]));
+    return srv.map(sp => mergeServerProduct(staticById.get(sp.id) || serverOnlyBase(sp), sp));
+  }
   const overrides = productOverrides();
   const base = PRODUCTS.map(p => Object.assign({}, p, overrides[p.id] || {}));
   const extra = productExtras().map(p => Object.assign({}, p, overrides[p.id] || {}));
@@ -284,3 +339,5 @@ function toggleReviewHelpful(reviewId){
   saveReviews(list);
   return { count: r.helpfulBy.length, active: idx === -1 };
 }
+
+refreshServerCatalog();
