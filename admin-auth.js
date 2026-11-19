@@ -50,6 +50,9 @@ const AdminAuth = {
      email isn't the owner's (the normal customer sign-in then runs). */
   async loginOwner(identifier, password){
     if (String(identifier || "").trim().toLowerCase() !== ADMIN_OWNER_EMAIL) return { handled: false };
+    // With a server configured, the browser-only owner password is not used any more —
+    // the owner signs in on admin.html against the server.
+    if (typeof ALT_API !== "undefined" && ALT_API.configured()) return { handled: true, ok: false, error: "Owner sign-in is on the admin page (admin.html)." };
     await this.ensureSeeded();
     const res = await this.login(identifier, password);
     return Object.assign({ handled: true }, res);
