@@ -1,70 +1,30 @@
-# Payment Server — Aesthetic Lifestyle Touch
+# Aesthetic Lifestyle Touch Store API
 
-This is the **only** part of the site that isn't a static file. Everything
-else (accounts, cart, orders, reviews, custom requests, admin) still runs
-entirely in the browser against `localStorage`, exactly as before. This
-server exists solely to talk to SSLCommerz with real credentials and
-confirm that a payment genuinely cleared — something a browser can never
-safely do on its own.
+Use Node.js 22.13 or newer. Run npm ci and npm start from server/. Copy .env.example to .env outside version control and set the storefront origin, public API URL, and persistent DATABASE_PATH. Serve the API over HTTPS under the storefront origin or a same-site HTTPS subdomain. If using a reverse proxy, configure TRUST_PROXY=1 only when the API receives traffic exclusively through a trusted single-hop proxy that overwrites forwarded headers.
 
-## One-time setup (about 5 minutes)
+## Admin setup
 
-1. Install dependencies:
-   ```
-   cd server
-   npm install
-   ```
-2. Get free SSLCommerz **sandbox** credentials:
-   - Go to https://developer.sslcommerz.com/registration/
-   - Fill in your name, email, phone, and any domain (e.g. `localhost` is
-     fine for testing) — no business documents needed for the sandbox.
-   - Verify your email, then find **Store ID** and **Store Password** in
-     your sandbox merchant panel.
-3. Copy the env file and paste your credentials in:
-   ```
-   cp .env.example .env
-   ```
-   Then edit `.env` and set `SSLCOMMERZ_STORE_ID` / `SSLCOMMERZ_STORE_PASSWD`.
-4. Start the server:
-   ```
-   npm start
-   ```
-   You should see `Payment server running on http://localhost:4000` with
-   no warning about missing credentials.
+Set ADMIN_EMAIL and ADMIN_PASSWORD_HASH. The hash format is a 16-byte random salt in hex, a colon, then a 64-byte Node scrypt digest in hex. To provision from PowerShell without putting a password in shell history, run the following from server/ and copy only the printed hash to the server's environment configuration.
 
-## Testing a real (sandbox) payment
+```powershell
+$altAdminSecret = Read-Host "New admin password" -MaskInput
+try {
+  $altAdminSecret | node -e 'const c=require("node:crypto");const password=require("node:fs").readFileSync(0,"utf8").replace(/\r?\n$/,"");if(password.length<16||password.length>256)throw Error("Use 16 to 256 characters");const salt=c.randomBytes(16);console.log(salt.toString("hex")+":"+c.scryptSync(password,salt,64).toString("hex"));'
+} finally {
+  Remove-Variable altAdminSecret
+}
+```
 
-With the server running and the store's `checkout.html` open in a browser,
-add something to cart, check out, and pick **"Pay Online — Card / bKash /
-Nagad / Rocket"**. You'll be sent to SSLCommerz's real sandbox payment
-page, where their site provides test cards / mobile-banking simulators —
-no real money moves. Completing it there sends you back to
-`checkout.html`, which asks this server whether the payment actually
-confirmed before ever calling it a success.
+A changed hash for the same email revokes that account's active sessions at startup. Changing the configured email adds a different admin record. Revoke the previous account and its sessions in the database during an email rotation.
 
-## Going live
+## Checkout integration
 
-Once you have a **live** SSLCommerz merchant account (a separate,
-real registration with your business documents):
+- POST /api/orders accepts product IDs, quantities, optional color and size, customer and address data, delivery method (standard or express), and payment method (cod or online). The response contains orderId, total in BDT and a random token. Keep the token private and store it by order ID.
+- GET /api/orders/:id/status?token=... returns status and paymentStatus. Avoid logging the status token. GET status can be polled after the browser returns to checkout with orderId.
+- POST /api/payment/init accepts orderId and returns gatewayUrl. It uses the stored order total. Start it only after order creation. A definitive gateway initialization rejection permits retry. After an ambiguous gateway or network error, reconcile the existing transaction before starting another payment. A browser return from fail or cancel does not settle the transaction.
+- POST /api/contact saves a support ticket. The admin can retrieve it from GET /api/admin/tickets.
+- POST /api/admin/login accepts email and password. Use credentialed requests and the configured storefront origin. Admin order and ticket lists accept offset, and each page contains up to 100 results. PATCH /api/admin/orders/:id/status advances the order. POST /api/admin/logout clears the session.
 
-1. Set `SSLCOMMERZ_STORE_ID` / `SSLCOMMERZ_STORE_PASSWD` to your live values.
-2. Set `SSLCOMMERZ_IS_LIVE=true`.
-3. Deploy this `server/` folder somewhere it can run continuously
-   (Render, Railway, a VPS, etc.) and update `SERVER_BASE_URL` in `.env`
-   and `PAYMENT_SERVER_URL` near the top of `checkout.html`'s script to
-   point at that deployed URL instead of `localhost:4000`.
+The initial products are the storefront's demo catalog. Replace demo pricing and stock before taking real orders. Existing inventory counts are preserved on restart. Checkout currently supports WELCOME10, the existing 8% checkout tax rule, and standard/express delivery. Confirm the store's pricing rules before launch.
 
-Nothing else changes — the whole integration (session init, redirect,
-server-to-server validation, IPN) is identical between sandbox and live.
-
-## What this server does and doesn't do
-
-- **Does:** initiate a payment session, validate the result directly with
-  SSLCommerz's server (never trusting the browser redirect alone), and
-  expose one status endpoint the frontend polls after returning from the
-  gateway.
-- **Doesn't:** know anything about products, accounts, or order history —
-  that all still lives in the browser's `localStorage`, unchanged.
-- **Stores:** one local SQLite file (`payments.sqlite`, created
-  automatically) recording every payment attempt and its confirmed
-  outcome — nothing else.
+Use SSLCommerz sandbox and a publicly reachable HTTPS callback URL for the gateway integration test. Keep SSLCOMMERZ_IS_LIVE=false until the storefront, owner device, and gateway pass the launch checks.

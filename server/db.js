@@ -10,7 +10,7 @@
 const { DatabaseSync } = require("node:sqlite");
 const path = require("node:path");
 
-const db = new DatabaseSync(path.join(__dirname, "payments.sqlite"));
+const db = new DatabaseSync(process.env.DATABASE_PATH || path.join(__dirname, "payments.sqlite"));
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS orders (

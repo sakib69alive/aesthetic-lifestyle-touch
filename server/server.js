@@ -1,34 +1,69 @@
-/* ================================================================
-   PAYMENT SERVER
-   The one piece of Aesthetic Lifestyle Touch that isn't a static
-   file — everything else (auth, cart, orders, reviews, custom
-   requests, admin) stays exactly as it was, running purely in the
-   browser against localStorage. This server exists only to do the
-   one thing a browser can never safely do alone: talk to SSLCommerz
-   with real credentials and confirm that money actually moved.
-   ================================================================ */
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const paymentRoutes = require("./routes/payment");
+const storeRoutes = require("./routes/store");
+const adminRoutes = require("./routes/admin");
 
 const app = express();
 app.disable("x-powered-by");
-const siteOrigin = new URL(process.env.SITE_BASE_URL || "http://localhost:5500").origin;
-app.use(cors({ origin: siteOrigin, credentials: true }));
+if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
+app.locals.siteOrigin = new URL(process.env.SITE_BASE_URL || "http://localhost:5500").origin;
+app.use(cors({ origin: app.locals.siteOrigin, credentials: true, methods: ["GET", "POST", "PATCH"] }));
+app.use((req, res, next) => {
+  res.set({
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+  });
+  if (req.secure) res.set("Strict-Transport-Security", "max-age=31536000");
+  next();
+});
+
+function limit(max, windowMs){
+  const clients = new Map();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [ip, entry] of clients) if (entry.until <= now) clients.delete(ip);
+  }, windowMs).unref();
+  return (req, res, next) => {
+    const now = Date.now();
+    let entry = clients.get(req.ip);
+    if (!entry || entry.until <= now) {
+      if (!entry && clients.size >= 10000) return res.sendStatus(503);
+      entry = { count: 0, until: now + windowMs };
+      clients.set(req.ip, entry);
+    }
+    if (++entry.count <= max) return next();
+    res.set("Retry-After", String(Math.ceil((entry.until - now) / 1000)));
+    return res.status(429).json({ ok: false, error: "Too many requests." });
+  };
+}
+
+app.use("/api", limit(180, 60000));
+const createLimit = limit(15, 60000);
+app.post("/api/orders", createLimit);
+app.use("/api/contact", limit(5, 60000));
+app.use("/api/admin/login", limit(12, 15 * 60000));
+app.use("/api/payment/init", limit(15, 60000));
 app.use(express.json({ limit: "32kb" }));
-app.use(express.urlencoded({ extended: false, limit: "16kb", parameterLimit: 40 })); // SSLCommerz posts success/fail/cancel/IPN as form data
+app.use(express.urlencoded({ extended: false, limit: "16kb", parameterLimit: 40 }));
 
 app.use("/api/payment", paymentRoutes);
-
-app.get("/api/health", (req, res) => {
-  res.json({ ok: true, sslcommerzConfigured: !!(process.env.SSLCOMMERZ_STORE_ID && process.env.SSLCOMMERZ_STORE_ID !== "your_sandbox_store_id") });
+app.use("/api/admin", adminRoutes);
+app.use("/api", storeRoutes);
+app.get("/api/health", (req, res) => res.json({ ok: true }));
+app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  const status = error.status >= 400 && error.status < 500 ? error.status : 500;
+  const message = status === 500 ? "Internal server error." : error.message;
+  return res.status(status).json({ ok: false, error: message });
 });
 
-const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => {
-  console.log(`Payment server running on http://localhost:${PORT}`);
-  if (!process.env.SSLCOMMERZ_STORE_ID || process.env.SSLCOMMERZ_STORE_ID === "your_sandbox_store_id"){
-    console.log("⚠ SSLCommerz credentials not set — copy .env.example to .env and fill them in (see that file for the free sandbox signup link).");
-  }
-});
+if (require.main === module) {
+  const port = process.env.PORT || 4000;
+  app.listen(port, () => console.log(`Store API listening on port ${port}`));
+}
+module.exports = app;

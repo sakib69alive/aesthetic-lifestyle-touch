@@ -1,0 +1,84 @@
+[
+  {
+    "id": 1,
+    "name": "Aura Headphones",
+    "price": 20790,
+    "stock": 32,
+    "colors": [
+      "#0A0A0A",
+      "#C9C2B4",
+      "#E8E6E1"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Halo Desk Lamp",
+    "price": 10560,
+    "stock": 41,
+    "colors": [
+      "#0A0A0A",
+      "#8A8A8A"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Orbit Watch",
+    "price": 27390,
+    "stock": 4,
+    "colors": [
+      "#0A0A0A",
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Dune Vase",
+    "price": 7480,
+    "stock": 19,
+    "colors": [
+      "#E8E6E1",
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Tray Charger",
+    "price": 8690,
+    "stock": 27,
+    "colors": [
+      "#0A0A0A",
+      "#E8E6E1"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "Echo Speaker",
+    "price": 14190,
+    "salePrice": 10890,
+    "stock": 22,
+    "colors": [
+      "#C9C2B4",
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 7,
+    "name": "Fold Wallet",
+    "price": 5940,
+    "stock": 38,
+    "colors": [
+      "#0A0A0A",
+      "#8A8A8A",
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 8,
+    "name": "Ember Candle",
+    "price": 4620,
+    "stock": 54,
+    "colors": [
+      "#E8E6E1"
+    ]
+  }
+]
