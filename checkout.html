@@ -15,6 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
 
+<script src="config.js"></script>
 <script src="products-data.js"></script>
 <script src="auth.js"></script>
 <script src="theme.js"></script>
@@ -784,8 +785,9 @@ const DELIVERY_METHODS = [
      stops any customer from picking it at checkout (there's no way to
      restrict it to specific people on a static site), so the label
      itself sets the expectation. */
-  { id: "pickup", label: "Pickup Point (Self Collect)", eta: "We'll contact you to arrange a pickup time", priceDhaka: 0, priceOutside: 0, etaDays: 2 },
-];
+  // Pickup is hidden until the server supports it (server accepts only standard|express).
+  /* { id: "pickup", label: "Pickup Point (Self Collect)", eta: "We'll contact you to arrange a pickup time", priceDhaka: 0, priceOutside: 0, etaDays: 2 }, */
+].filter(m => m.id === "standard" || m.id === "express");
 
 /* Delivery pricing depends on the shipping district — "Dhaka" district
    (inside the capital) vs everywhere else, matching how real BD couriers
@@ -810,9 +812,9 @@ function computeShipping(deliveryPrice, afterDiscount){
 const PAYMENT_METHODS = [
   { id: "cod",     label: "Cash on Delivery",       group: "cod",    icon: `<path d="M3 8h18v10H3zM3 8l3-4h12l3 4"/><circle cx="12" cy="13" r="2.2"/>` },
   { id: "online",  label: "Pay Online — Card / bKash / Nagad / Rocket", group: "online", icon: `<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/>` },
-  { id: "bkash",   label: "bKash (Manual Transfer)",  group: "wallet", icon: `<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 17h6"/>` },
-  { id: "nagad",   label: "Nagad (Manual Transfer)",  group: "wallet", icon: `<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 17h6"/>` },
-  { id: "rocket",  label: "Rocket (Manual Transfer)", group: "wallet", icon: `<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 17h6"/>` },
+  { disabled: true, id: "bkash",   label: "bKash (Manual Transfer)",  group: "wallet", icon: `<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 17h6"/>` },
+  { disabled: true, id: "nagad",   label: "Nagad (Manual Transfer)",  group: "wallet", icon: `<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 17h6"/>` },
+  { disabled: true, id: "rocket",  label: "Rocket (Manual Transfer)", group: "wallet", icon: `<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 17h6"/>` },
   { id: "gpay",    label: "Google Pay",       group: "card",   icon: `<circle cx="12" cy="12" r="8"/>`, disabled: true },
   { id: "apay",    label: "Apple Pay",        group: "card",   icon: `<path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3z"/>`, disabled: true },
 ];
@@ -820,7 +822,7 @@ const PAYMENT_METHODS = [
 /* Where the payment backend (server/) is reachable — see that folder's
    README/`.env.example` for the one-time SSLCommerz sandbox signup this
    needs. Swap this to your deployed backend's URL once it's hosted. */
-const PAYMENT_SERVER_URL = "http://localhost:4000";
+/* API address now lives in config.js (ALT_API). */
 
 /* ================================================================
    STATE
@@ -1172,6 +1174,8 @@ function renderSummary(){
    enough points to redeem — nothing to distract with otherwise. */
 function renderRewardsRedeemToggle(){
   const wrap = document.getElementById("rewards-redeem-wrap");
+  // Points redemption is not supported by the server yet — keep it hidden so totals match.
+  wrap.style.display = "none"; checkoutState.redeemPoints = false; return;
   if (typeof Auth === "undefined" || !Auth.isLoggedIn() || typeof maxRedeemablePoints !== "function"){
     wrap.style.display = "none";
     return;
@@ -1252,26 +1256,87 @@ document.getElementById("mobile-cta").addEventListener("click", () => {
 
 let lastOrder = null;
 
-function placeOrder(){
-  if (checkoutState.submitting) return; // prevent duplicate submissions
+/* The server is the only authority on price, stock and coupons. This page
+   only sends WHAT the customer wants (product ids, quantities, address) and
+   shows what the server decided. Status tokens stay in this browser so the
+   customer can look the order up again. */
+const ORDER_TOKENS_KEY = "alt_order_tokens_v1";   // { [serverOrderId]: statusToken }
+function readMap(key){ try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) { return {}; } }
+function writeMap(key, obj){ try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) { /* storage full — page still works */ } }
 
-  // Retrying an online payment that just failed/was cancelled reuses the
-  // exact payload from before the SSLCommerz redirect — the checkout form
-  // itself reset when the browser navigated away and back, so rebuilding
-  // it from the (now-empty) fields would fail validation instead of
-  // actually retrying the payment.
-  if (pendingOnlineRetryPayload){
+function showOrderError(message){
+  const el = document.getElementById("checkout-order-error");
+  el.textContent = message;
+  el.style.display = "block";
+  goToStep("review");
+}
+function resetPlaceOrderButton(){
+  checkoutState.submitting = false;
+  document.getElementById("place-order-btn").disabled = false;
+  document.getElementById("place-order-label").textContent = "Place Order";
+}
+
+async function createServerOrder(payload, method){
+  const body = {
+    items: payload.lines.map(({ line, product }) => ({ productId: product.id, qty: line.qty, color: line.color || "", size: line.size || "" })),
+    customer: payload.customer,
+    shippingAddress: payload.shippingAddress,
+    deliveryMethod: payload.deliveryMethod,
+    paymentMethod: method.group === "online" ? "online" : "cod",
+    couponCode: payload.coupon || "",
+    notes: payload.notes || "",
+  };
+  let res;
+  try { res = await ALT_API.post("/api/orders", body); }
+  catch (e) { return { ok: false, error: "We couldn't reach the store. Check your connection and try again." }; }
+  if (!res.ok) return { ok: false, error: res.data.error || "We couldn't place your order. Please try again." };
+  const tokens = readMap(ORDER_TOKENS_KEY);
+  tokens[res.data.orderId] = res.data.token;
+  writeMap(ORDER_TOKENS_KEY, tokens);
+  return { ok: true, orderId: res.data.orderId, total: res.data.total };
+}
+
+/* Local mirror of the server order so the customer's dashboard, invoice and
+   rewards keep working. Money fields come from the server's total. */
+function finalizeOrder(payload, created, opts){
+  let order = allOrders().find(o => o.serverOrderId === created.orderId);
+  if (!order){
+    const result = createOrder(Object.assign({}, payload, { serverOrder: { orderId: created.orderId, total: created.total } }));
+    if (!result.ok){ showStateView("view-failure"); return; }
+    order = result.order;
+  }
+  if (opts && opts.paid){
+    order.paymentStatus = "Paid";
+    order.paymentVerification = { status: "verified", gateway: "SSLCommerz", verifiedAt: Date.now() };
+    advanceOrderStatus(order, "confirmed", "Paid online via SSLCommerz.");
+  }
+  lastOrder = order;
+  document.getElementById("order-number").textContent = order.id;
+  document.getElementById("order-eta").textContent = new Date(order.eta).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  showStateView("view-success");
+  Cart.items = [];
+  Cart.coupon = null;
+  Cart.save();
+  Cart.syncBadges();
+  maybeShowRewardPopup(order);
+}
+
+async function placeOrder(){
+  if (checkoutState.submitting) return; // prevent duplicate submissions
+  const method = PAYMENT_METHODS.find(m => m.id === checkoutState.payment);
+  const btn = document.getElementById("place-order-btn");
+
+  // The order already exists on the server but its payment session failed or
+  // was abandoned — retry the payment for that same order instead of creating a second one.
+  if (pendingOnlineRetry && method.group === "online"){
     checkoutState.submitting = true;
-    const btn = document.getElementById("place-order-btn");
     btn.disabled = true;
     document.getElementById("place-order-label").innerHTML = `<span class="spinner"></span> Redirecting…`;
-    startOnlinePayment(pendingOnlineRetryPayload);
+    await startOnlinePayment(pendingOnlineRetry.orderId);
     return;
   }
+  pendingOnlineRetry = null;
 
-  // Real validation (stock, required fields) runs before we even show the
-  // processing animation — a failure here isn't a "payment declined", so
-  // it surfaces inline on the Review step instead of the failure screen.
   const payload = buildCheckoutPayload();
   const precheck = validateCheckoutPayload(payload);
   const errorEl = document.getElementById("checkout-order-error");
@@ -1281,57 +1346,43 @@ function placeOrder(){
     return;
   }
   errorEl.style.display = "none";
-
-  const method = PAYMENT_METHODS.find(m => m.id === checkoutState.payment);
-  checkoutState.submitting = true;
-  const btn = document.getElementById("place-order-btn");
-  btn.disabled = true;
-
-  if (method.group === "online"){
-    // Nothing is created yet — createOrder() (and its stock decrement)
-    // only runs once handlePaymentReturn() confirms SSLCommerz actually
-    // cleared the payment, so an abandoned gateway session never reserves
-    // stock for a sale that didn't happen.
-    document.getElementById("place-order-label").innerHTML = `<span class="spinner"></span> Redirecting to secure payment…`;
-    startOnlinePayment(payload);
+  if (!ALT_API.configured()){
+    showOrderError("Online ordering isn't connected yet — please contact us to place your order.");
     return;
   }
 
-  document.getElementById("place-order-label").innerHTML = `<span class="spinner"></span> Processing…`;
+  checkoutState.submitting = true;
+  btn.disabled = true;
+  document.getElementById("place-order-label").innerHTML = `<span class="spinner"></span> Placing your order…`;
+
+  const created = await createServerOrder(payload, method);
+  if (!created.ok){
+    resetPlaceOrderButton();
+    showOrderError(created.error);
+    return;
+  }
+
+  if (method.group === "online"){
+    const pending = readMap(PENDING_ONLINE_KEY);
+    pending[created.orderId] = payload;
+    writeMap(PENDING_ONLINE_KEY, pending);
+    pendingOnlineRetry = { orderId: created.orderId, payload };
+    document.getElementById("place-order-label").innerHTML = `<span class="spinner"></span> Redirecting to secure payment…`;
+    await startOnlinePayment(created.orderId);
+    return;
+  }
+
   document.getElementById("checkout-layout").style.display = "none";
   document.getElementById("stepper").style.display = "none";
   document.getElementById("checkout-mobile-bar").style.display = "none";
   document.getElementById("checkout-complete").classList.add("show");
   showStateView("view-processing");
-
   setTimeout(() => {
-    // Query param ?simulate=fail lets the failure screen be demoed on
-    // cash-on-delivery / manual-wallet orders without a backend involved.
-    const forceFail = new URLSearchParams(window.location.search).get("simulate") === "fail";
-    if (forceFail){
-      showStateView("view-failure");
-    } else {
-      const result = createOrder(payload);
-      if (!result.ok){
-        // Stock or another shopper beat us to it between review and submit.
-        showStateView("view-failure");
-      } else {
-        lastOrder = result.order;
-        document.getElementById("order-number").textContent = lastOrder.id;
-        document.getElementById("order-eta").textContent = new Date(lastOrder.eta).toLocaleDateString(undefined, { month: "long", day: "numeric" });
-        showStateView("view-success");
-        Cart.items = [];
-        Cart.coupon = null;
-        Cart.save();
-        Cart.syncBadges();
-        maybeShowRewardPopup(lastOrder);
-      }
-    }
-    checkoutState.submitting = false;
-    btn.disabled = false;
-    document.getElementById("place-order-label").textContent = "Place Order";
-  }, 1700);
+    finalizeOrder(payload, created, { paid: false });
+    resetPlaceOrderButton();
+  }, 900);
 }
+
 function showStateView(id){
   document.querySelectorAll(".state-view").forEach(v => v.classList.toggle("active", v.id === id));
 }
@@ -1342,30 +1393,19 @@ function showStateView(id){
    The order itself is only ever created after handlePaymentReturn()
    confirms success — see the comment in placeOrder() above.
    ================================================================ */
-const PENDING_ONLINE_KEY = "alt_pending_online_checkout_v1";
-let pendingOnlineRetryPayload = null;
+const PENDING_ONLINE_KEY = "alt_pending_online_checkout_v2"; // { [serverOrderId]: payload } — one slot PER order, never shared between tabs
+let pendingOnlineRetry = null;
 
-function startOnlinePayment(payload){
-  localStorage.setItem(PENDING_ONLINE_KEY, JSON.stringify(payload));
-  const pendingRef = "PEND-" + Date.now();
-  fetch(`${PAYMENT_SERVER_URL}/api/payment/init`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      orderId: pendingRef,
-      amount: payload.totals.total,
-      customerName: payload.customer.name,
-      customerEmail: payload.customer.email,
-      customerPhone: payload.customer.phone,
-      purpose: "order",
-    }),
-  })
-    .then(r => r.json())
-    .then(data => {
-      if (!data.ok){ onlinePaymentInitFailed(data.error); return; }
-      window.location.href = data.gatewayUrl;
-    })
-    .catch(err => onlinePaymentInitFailed(err.message));
+async function startOnlinePayment(orderId){
+  try {
+    const res = await ALT_API.post("/api/payment/init", { orderId });
+    if (!res.ok || typeof res.data.gatewayUrl !== "string" || !res.data.gatewayUrl.startsWith("https://")){
+      throw new Error(res.data.error || "");
+    }
+    window.location.href = res.data.gatewayUrl;
+  } catch (err) {
+    onlinePaymentInitFailed(err.message);
+  }
 }
 
 function onlinePaymentInitFailed(message){
@@ -1374,8 +1414,7 @@ function onlinePaymentInitFailed(message){
   btn.disabled = false;
   document.getElementById("place-order-label").textContent = "Place Order";
   // The error lives in the Payment step's markup, so jump back there even
-  // if the customer had already moved on to Review — otherwise the
-  // message renders into a hidden panel and never actually shows.
+  // if the customer had already moved on to Review.
   goToStep("payment");
   const err = document.getElementById("online-error");
   err.textContent = message || "Online payment isn't available right now — please choose another method or try again shortly.";
@@ -1383,53 +1422,44 @@ function onlinePaymentInitFailed(message){
 }
 
 /* Called once on load — picks up where the browser left off after
-   SSLCommerz redirects back from its hosted payment page. */
-function handlePaymentReturn(){
+   SSLCommerz redirects back. The server decides whether it was paid. */
+async function handlePaymentReturn(){
   const params = new URLSearchParams(window.location.search);
   if (params.get("payment_return") !== "1") return;
-  const tranId = params.get("tran_id");
+  const orderId = params.get("orderId") || "";
   history.replaceState(null, "", window.location.pathname); // a refresh shouldn't replay this
 
-  const savedPayload = JSON.parse(localStorage.getItem(PENDING_ONLINE_KEY) || "null");
   document.getElementById("checkout-layout").style.display = "none";
   document.getElementById("stepper").style.display = "none";
   document.getElementById("checkout-mobile-bar").style.display = "none";
   document.getElementById("checkout-complete").classList.add("show");
   showStateView("view-processing");
 
-  if (!tranId || !savedPayload){
-    showStateView("view-failure");
-    return;
+  const token = readMap(ORDER_TOKENS_KEY)[orderId];
+  const pendingMap = readMap(PENDING_ONLINE_KEY);
+  const payload = pendingMap[orderId];
+  if (!orderId || !token){ showStateView("view-failure"); return; }
+
+  let status = null;
+  for (let i = 0; i < 5; i++){
+    try {
+      const res = await ALT_API.get(`/api/orders/${encodeURIComponent(orderId)}/status?token=${encodeURIComponent(token)}`);
+      if (res.ok){ status = res.data; if (status.paymentStatus === "paid") break; }
+    } catch (e) { /* network blip — try again */ }
+    await new Promise(r => setTimeout(r, 1500));
   }
 
-  fetch(`${PAYMENT_SERVER_URL}/api/payment/status/${encodeURIComponent(tranId)}`)
-    .then(r => r.json())
-    .then(data => {
-      if (data.ok && data.status === "success"){
-        savedPayload.paymentStatus = "Paid";
-        savedPayload.paymentVerification = { status: "verified", gateway: "SSLCommerz", tranId, verifiedAt: Date.now() };
-        const result = createOrder(savedPayload);
-        if (!result.ok){ showStateView("view-failure"); return; }
-        advanceOrderStatus(result.order, "confirmed", "Paid online via SSLCommerz.");
-        localStorage.removeItem(PENDING_ONLINE_KEY);
-        lastOrder = result.order;
-        document.getElementById("order-number").textContent = lastOrder.id;
-        document.getElementById("order-eta").textContent = new Date(lastOrder.eta).toLocaleDateString(undefined, { month: "long", day: "numeric" });
-        showStateView("view-success");
-        Cart.items = [];
-        Cart.coupon = null;
-        Cart.save();
-        Cart.syncBadges();
-        maybeShowRewardPopup(lastOrder);
-      } else {
-        pendingOnlineRetryPayload = savedPayload;
-        showStateView("view-failure");
-      }
-    })
-    .catch(() => {
-      pendingOnlineRetryPayload = savedPayload;
-      showStateView("view-failure");
-    });
+  if (status && status.paymentStatus === "paid"){
+    delete pendingMap[orderId];
+    writeMap(PENDING_ONLINE_KEY, pendingMap);
+    if (payload){ finalizeOrder(payload, { orderId, total: status.total }, { paid: true }); return; }
+    // Paid, but this browser lost the cart details — still tell the customer their order is safe.
+    document.getElementById("order-number").textContent = "ALT-" + orderId.slice(0, 8).toUpperCase();
+    showStateView("view-success");
+    return;
+  }
+  pendingOnlineRetry = payload ? { orderId, payload } : null;
+  showStateView("view-failure");
 }
 
 document.getElementById("place-order-btn").addEventListener("click", placeOrder);

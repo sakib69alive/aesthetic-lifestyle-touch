@@ -171,11 +171,12 @@ function orderSearchText(order){
  * }
  */
 function createOrder(payload){
-  const validation = validateCheckoutPayload(payload);
+  // Orders accepted by the server were already validated there (price, stock, address).
+  const validation = payload.serverOrder ? { ok: true } : validateCheckoutPayload(payload);
   if (!validation.ok) return validation;
 
   const now = Date.now();
-  const id = nextOrderId();
+  const id = payload.serverOrder ? "ALT-" + payload.serverOrder.orderId.slice(0, 8).toUpperCase() : nextOrderId();
   const items = payload.lines.map(({ line, product }) => ({
     productId: product.id,
     name: product.name,
@@ -204,7 +205,8 @@ function createOrder(payload){
     tax: payload.totals.tax,
     pointsRedeemed: payload.redeemedPoints || 0,
     pointsDiscount: payload.totals.pointsDiscount || 0,
-    total: payload.totals.total,
+    total: payload.serverOrder ? payload.serverOrder.total : payload.totals.total,
+    serverOrderId: payload.serverOrder ? payload.serverOrder.orderId : null,
     paymentMethod: payload.paymentMethod,
     paymentStatus: payload.paymentStatus || "Pending",
     paymentVerification: payload.paymentVerification || null,
