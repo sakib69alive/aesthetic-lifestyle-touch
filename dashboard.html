@@ -896,9 +896,9 @@ function setView(name){
   document.querySelectorAll(".side-link[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === name));
   closeSidebar();
   window.scrollTo({ top: 0, behavior: "smooth" });
-  if (name === "orders"){ renderOrders(); syncServerOrderStatuses().then(changed => { if (changed) renderOrders(); }); }
+  if (name === "orders"){ renderOrders(); (Auth.serverMode ? syncAccountOrders() : syncServerOrderStatuses()).then(changed => { if (changed) renderOrders(); }); }
   if (name === "custom-orders") renderCustomOrders();
-  if (name === "rewards") renderRewards();
+  if (name === "rewards"){ renderRewards(); if (Auth.serverMode) syncAccountLoyalty().then(changed => { if (changed) renderRewards(); }); }
   if (name === "returns") renderReturns();
   if (name === "addresses") renderAddresses();
   if (name === "payments") renderPayments();
@@ -2074,6 +2074,15 @@ window.addEventListener("load", () => {
   document.getElementById("dash-root").classList.add("settled");
   document.querySelectorAll("[data-enter]").forEach(el => el.classList.add("in"));
 });
+
+/* Server mode: pull this account's orders and points once on load, then repaint the open view. */
+if (Auth.serverMode){
+  Promise.all([syncAccountOrders(), syncAccountLoyalty()]).then(([ordersChanged, pointsChanged]) => {
+    if (!ordersChanged && !pointsChanged) return;
+    const open = document.querySelector(".dash-view.active");
+    if (open) setView(open.dataset.view);
+  });
+}
 
 } // end else (session confirmed)
 </script>

@@ -239,7 +239,8 @@ function createOrder(payload){
   // One Mystery Reward scratch card per order, issued the moment it's
   // placed (not on delivery — this is the celebratory "you just bought
   // something" moment, separate from the loyalty coins earned later).
-  if (typeof issueScratchCard === "function" && order.userId !== "guest"){
+  // With a server, scratch cards come from the server (claimable after the return window) — not issued locally.
+  if (typeof issueScratchCard === "function" && order.userId !== "guest" && !payload.serverOrder){
     issueScratchCard(order.userId, "order", order.id);
   }
 
@@ -493,4 +494,92 @@ async function syncServerOrderStatuses(){
     } catch (e) { /* offline — try next time */ }
   }
   return changed;
+}
+
+/* ================================================================
+   ACCOUNT SYNC (server mode)
+   Signed-in customers read their orders and reward points from the server, so an
+   order placed on a phone shows up on the laptop too. The server rows are mirrored
+   into the same local records the dashboard already renders.
+   ================================================================ */
+const PAYMENT_METHOD_LABELS = { cod: "Cash on Delivery", online: "Online Payment", bkash: "bKash (Manual Transfer)", nagad: "Nagad (Manual Transfer)", rocket: "Rocket (Manual Transfer)" };
+function serverPaymentLabel(method, status){
+  if (status === "paid") return "Paid";
+  if (status === "pending-verification") return "Pending Verification";
+  return method === "online" ? "Awaiting Online Payment" : method === "cod" ? "Cash on Delivery" : "Pending Verification";
+}
+/* Marks timeline steps done up to the given status without side effects (no notifications, stock or rewards). */
+function applyServerStatus(order, status){
+  order.status = status;
+  const idx = STATUS_TIMELINE_INDEX[status];
+  order.timeline = order.timeline && order.timeline.length ? order.timeline : TIMELINE_STEPS.map((label, i) => ({ label, done: i === 0, at: i === 0 ? order.placedAt : null }));
+  if (idx !== undefined){
+    order.timeline.forEach((step, i) => { if (i <= idx && !step.done){ step.done = true; step.at = Date.now(); } });
+  } else if (!order.timeline.some(t => t.label === orderStatusMeta(status).label)){
+    order.timeline.push({ label: orderStatusMeta(status).label, done: true, at: Date.now() });
+  }
+}
+
+async function syncAccountOrders(){
+  if (typeof ALT_API === "undefined" || !ALT_API.configured() || typeof Auth === "undefined") return false;
+  const user = Auth.currentUser();
+  if (!user) return false;
+  let res;
+  try { res = await ALT_API.get("/api/me/orders"); } catch (e) { return false; }
+  if (!res.ok) return false;
+  let changed = false;
+  const local = allOrders();
+  for (const so of (res.data.orders || [])){
+    const paymentStatus = serverPaymentLabel(so.paymentMethod, so.paymentStatus);
+    const existing = local.find(o => o.serverOrderId === so.orderId);
+    if (existing){
+      if (existing.status !== so.status){
+        applyServerStatus(existing, so.status);
+        if (so.status === "cancelled" || so.status === "returned") existing.paymentStatus = existing.paymentStatus === "Paid" ? "Refunded" : existing.paymentStatus;
+        pushCustomerNotification(user.id, { category: "Order Updates", title: `Order ${existing.id} is now ${orderStatusMeta(so.status).label}.`, body: "Track the latest status from My Orders.", orderId: existing.id });
+        changed = true;
+      }
+      if (so.status !== "cancelled" && so.status !== "returned" && existing.paymentStatus !== paymentStatus){ existing.paymentStatus = paymentStatus; changed = true; }
+      if (changed) saveOrder(Object.assign({ userId: user.id }, existing));
+      continue;
+    }
+    const id = "ALT-" + so.orderId.slice(0, 8).toUpperCase();
+    const money = n => (Number(n) || 0) / 100;
+    const order = {
+      id, invoiceNumber: "INV-" + id.replace("ALT-", ""), demo: false, userId: user.id, placedAt: so.createdAt,
+      customer: so.customer, shippingAddress: so.shippingAddress || {}, billingAddress: so.shippingAddress || {}, billingSameAsShipping: true,
+      items: (so.items || []).map(it => {
+        const p = typeof getProduct === "function" ? getProduct(it.productId) : null;
+        return { productId: it.productId, name: it.name, img: p ? p.img : "", color: it.color || null, size: it.size || null, qty: it.qty, unitPrice: money(it.unitMinor) };
+      }),
+      subtotal: money(so.subtotal), discount: money(so.discount), couponCode: so.couponCode || null, shipping: money(so.shipping), tax: money(so.tax),
+      pointsRedeemed: so.pointsRedeemed || 0, pointsDiscount: so.pointsRedeemed || 0, total: so.total,
+      paymentMethod: PAYMENT_METHOD_LABELS[so.paymentMethod] || so.paymentMethod, paymentStatus, paymentVerification: null,
+      deliveryMethod: so.deliveryMethod, status: "pending",
+      timeline: TIMELINE_STEPS.map((label, i) => ({ label, done: i === 0, at: i === 0 ? so.createdAt : null })),
+      trackingNumber: null, notes: so.notes || "", eta: so.createdAt + 5 * 86400000, serverOrderId: so.orderId,
+    };
+    if (so.status !== "pending") applyServerStatus(order, so.status);
+    saveOrder(order);
+    changed = true;
+  }
+  return changed;
+}
+
+/* Reward-point balance + history from the server into the local ledger the Rewards view reads. */
+async function syncAccountLoyalty(){
+  if (typeof ALT_API === "undefined" || !ALT_API.configured() || typeof Auth === "undefined") return false;
+  const user = Auth.currentUser();
+  if (!user) return false;
+  let res;
+  try { res = await ALT_API.get("/api/me/loyalty"); } catch (e) { return false; }
+  if (!res.ok) return false;
+  const store = readLoyaltyRaw();
+  const before = JSON.stringify(store[user.id] || null);
+  store[user.id] = {
+    balance: Number(res.data.points) || 0,
+    history: (res.data.history || []).map(h => ({ type: h.points < 0 ? "redeemed" : "earned", points: Math.abs(h.points), orderId: h.orderId || null, at: Date.now() })),
+  };
+  writeLoyaltyRaw(store);
+  return before !== JSON.stringify(store[user.id]);
 }
