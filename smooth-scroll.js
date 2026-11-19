@@ -16,6 +16,11 @@
   if (window.__altInertiaScroll) return;
   window.__altInertiaScroll = true;
 
+  // Switched off on purpose: native scrolling runs on the compositor (smooth even while the page loads images),
+  // while this glide re-scrolls from the main thread on every frame and made long product grids feel laggy.
+  // Remove the next line to bring the glide back.
+  return;
+
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   if (!window.matchMedia("(pointer: fine)").matches) return; // touch-first devices: stay native
   // weaker machines (<= 4 cores, <= 4 GB, or data-saver on): the glide itself costs more than it is worth — native scrolling
