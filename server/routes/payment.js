@@ -9,6 +9,7 @@
    payment gateway webhooks" requirement.
    ================================================================ */
 const express = require("express");
+const { randomUUID } = require("node:crypto");
 const { insertTransaction, getTransaction, markTransactionStatus } = require("../db");
 
 const router = express.Router();
@@ -32,46 +33,46 @@ router.post("/init", async (req, res) => {
   if (!credentialsConfigured()){
     return res.status(503).json({ ok: false, error: "SSLCommerz credentials aren't set up yet — see server/.env.example." });
   }
-  const { orderId, amount, customerName, customerEmail, customerPhone, purpose } = req.body || {};
-  if (!orderId || !amount || Number(amount) <= 0){
-    return res.status(400).json({ ok: false, error: "orderId and a positive amount are required." });
-  }
-
-  const tranId = `TXN-${orderId}-${Date.now()}`;
-  insertTransaction({ orderId, tranId, amount: Number(amount), customerName, customerEmail, customerPhone, purpose });
-
-  const payload = new URLSearchParams({
-    store_id: STORE_ID,
-    store_passwd: STORE_PASSWD,
-    total_amount: String(Number(amount)),
-    currency: "BDT",
-    tran_id: tranId,
-    success_url: `${SERVER_BASE_URL}/api/payment/success`,
-    fail_url: `${SERVER_BASE_URL}/api/payment/fail`,
-    cancel_url: `${SERVER_BASE_URL}/api/payment/cancel`,
-    ipn_url: `${SERVER_BASE_URL}/api/payment/ipn`,
-    shipping_method: "NO",
-    product_name: purpose === "custom-request" ? "Custom Product Request" : "Store Order",
-    product_category: "General",
-    product_profile: "general",
-    cus_name: customerName || "Customer",
-    cus_email: customerEmail || "customer@example.com",
-    cus_add1: "N/A",
-    cus_city: "Dhaka",
-    cus_postcode: "1000",
-    cus_country: "Bangladesh",
-    cus_phone: customerPhone || "01700000000",
-  });
-
   try {
+    const { orderId, amount, customerName, customerEmail, customerPhone, purpose } = req.body || {};
+    if (typeof orderId !== "string" || !orderId || orderId.length > 100 || !["number", "string"].includes(typeof amount) || !Number.isFinite(Number(amount)) || Number(amount) <= 0){
+      return res.status(400).json({ ok: false, error: "orderId and a positive amount are required." });
+    }
+
+    const tranId = randomUUID().replaceAll("-", "");
+    insertTransaction({ orderId, tranId, amount: Number(amount), customerName, customerEmail, customerPhone, purpose });
+
+    const payload = new URLSearchParams({
+      store_id: STORE_ID,
+      store_passwd: STORE_PASSWD,
+      total_amount: String(Number(amount)),
+      currency: "BDT",
+      tran_id: tranId,
+      success_url: `${SERVER_BASE_URL}/api/payment/success`,
+      fail_url: `${SERVER_BASE_URL}/api/payment/fail`,
+      cancel_url: `${SERVER_BASE_URL}/api/payment/cancel`,
+      ipn_url: `${SERVER_BASE_URL}/api/payment/ipn`,
+      shipping_method: "NO",
+      product_name: purpose === "custom-request" ? "Custom Product Request" : "Store Order",
+      product_category: "General",
+      product_profile: "general",
+      cus_name: customerName || "Customer",
+      cus_email: customerEmail || "customer@example.com",
+      cus_add1: "N/A",
+      cus_city: "Dhaka",
+      cus_postcode: "1000",
+      cus_country: "Bangladesh",
+      cus_phone: customerPhone || "01700000000",
+    });
+
     const resp = await fetch(`${GATEWAY_HOST}/gwprocess/v4/api.php`, { method: "POST", body: payload });
     const data = await resp.json();
     if (data.status !== "SUCCESS" || !data.GatewayPageURL){
-      return res.status(502).json({ ok: false, error: data.failedreason || "SSLCommerz rejected the session." });
+      return res.status(502).json({ ok: false, error: "SSLCommerz rejected the session." });
     }
     res.json({ ok: true, gatewayUrl: data.GatewayPageURL, tranId });
   } catch (err) {
-    res.status(502).json({ ok: false, error: "Could not reach SSLCommerz: " + err.message });
+    res.status(502).json({ ok: false, error: "Could not initialize payment." });
   }
 });
 
@@ -82,56 +83,44 @@ router.post("/init", async (req, res) => {
 async function validateWithSslcommerz(valId){
   const params = new URLSearchParams({ val_id: valId, store_id: STORE_ID, store_passwd: STORE_PASSWD, format: "json" });
   const resp = await fetch(`${GATEWAY_HOST}/validator/api/validationserverAPI.php?${params.toString()}`);
+  if (!resp.ok) throw new Error("Gateway validation unavailable");
   return resp.json();
 }
 
 async function handleGatewayCallback(req, res, outcome){
-  const body = req.body || {};
-  const tranId = body.tran_id;
-  const t = tranId ? getTransaction(tranId) : null;
-
-  if (outcome === "success" && t && body.val_id){
-    try {
-      const validation = await validateWithSslcommerz(body.val_id);
-      const amountMatches = Math.abs(Number(validation.amount) - t.amount) < 1;
-      const genuinelyValid = (validation.status === "VALID" || validation.status === "VALIDATED") && amountMatches;
-      markTransactionStatus(tranId, genuinelyValid ? "success" : "failed", {
-        valId: body.val_id, cardType: validation.card_type, bankTranId: validation.bank_tran_id,
-      });
-    } catch (err) {
-      markTransactionStatus(tranId, "failed");
-    }
-  } else if (t) {
-    markTransactionStatus(tranId, outcome);
+  const { tran_id: tranId, val_id: valId } = req.body || {};
+  const ipn = outcome === "ipn";
+  if (typeof tranId !== "string" || !tranId || tranId.length > 100 ||
+      ((ipn || outcome === "success") && (typeof valId !== "string" || !valId || valId.length > 200))){
+    return res.status(400).json({ ok: false, error: "Invalid callback." });
   }
-
-  res.redirect(302, `${SITE_BASE_URL}/checkout.html?payment_return=1&tran_id=${encodeURIComponent(tranId || "")}`);
+  try {
+    const transaction = getTransaction(tranId);
+    if (!transaction) return res.sendStatus(404);
+    if (transaction.status === "pending" && (ipn || outcome === "success")){
+      const validation = await validateWithSslcommerz(valId);
+      const amount = String(validation.amount ?? "");
+      const expected = Number(transaction.amount);
+      const amountMatches = /^\d+(?:\.\d{1,2})?$/.test(amount) && Number(amount) === expected;
+      const verified = ["VALID", "VALIDATED"].includes(validation.status) &&
+        validation.tran_id === tranId && validation.currency === transaction.currency && amountMatches;
+      if (!verified) return res.sendStatus(422);
+      markTransactionStatus(tranId, "success", {
+        valId, cardType: validation.card_type, bankTranId: validation.bank_tran_id,
+      });
+    }
+    if (ipn) return res.sendStatus(200);
+    const query = new URLSearchParams({ payment_return: "1", orderId: transaction.order_id, tran_id: tranId });
+    return res.redirect(302, SITE_BASE_URL + "/checkout.html?" + query);
+  } catch {
+    return res.status(502).json({ ok: false, error: "Could not verify the payment." });
+  }
 }
 
 router.post("/success", (req, res) => handleGatewayCallback(req, res, "success"));
 router.post("/fail", (req, res) => handleGatewayCallback(req, res, "failed"));
 router.post("/cancel", (req, res) => handleGatewayCallback(req, res, "cancelled"));
-
-/* ---------------- 3. IPN ----------------
-   SSLCommerz calls this server-to-server regardless of whether the
-   customer's browser ever makes it back to success_url (closed tab,
-   flaky connection, etc.) — the more reliable of the two signals. */
-router.post("/ipn", async (req, res) => {
-  const body = req.body || {};
-  const tranId = body.tran_id;
-  const t = tranId ? getTransaction(tranId) : null;
-  if (t && body.val_id && body.status === "VALID"){
-    try {
-      const validation = await validateWithSslcommerz(body.val_id);
-      const amountMatches = Math.abs(Number(validation.amount) - t.amount) < 1;
-      const genuinelyValid = (validation.status === "VALID" || validation.status === "VALIDATED") && amountMatches;
-      markTransactionStatus(tranId, genuinelyValid ? "success" : "failed", {
-        valId: body.val_id, cardType: validation.card_type, bankTranId: validation.bank_tran_id,
-      });
-    } catch (err) { /* IPN retries on SSLCommerz's side if this fails silently */ }
-  }
-  res.sendStatus(200);
-});
+router.post("/ipn", (req, res) => handleGatewayCallback(req, res, "ipn"));
 
 /* ---------------- 4. STATUS ----------------
    The frontend's only real source of truth after returning from the

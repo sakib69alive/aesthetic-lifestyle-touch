@@ -13,6 +13,29 @@ const path = require("node:path");
 const db = new DatabaseSync(path.join(__dirname, "payments.sqlite"));
 
 db.exec(`
+  CREATE TABLE IF NOT EXISTS orders (
+    id TEXT PRIMARY KEY,
+    status_token_hash TEXT NOT NULL,
+    total_minor INTEGER NOT NULL CHECK(total_minor > 0),
+    status TEXT NOT NULL DEFAULT 'pending',
+    payment_method TEXT NOT NULL,
+    payment_status TEXT NOT NULL DEFAULT 'unpaid',
+    details TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS tickets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    message TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS admin_users (
+    id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS transactions (
     tran_id TEXT PRIMARY KEY,
     order_id TEXT NOT NULL,
@@ -48,7 +71,7 @@ function markTransactionStatus(tranId, status, extra){
   if (!t) return null;
   db.prepare(`
     UPDATE transactions SET status = ?, val_id = ?, card_type = ?, bank_tran_id = ?, updated_at = ?
-    WHERE tran_id = ?
+    WHERE tran_id = ? AND status = 'pending'
   `).run(status, extra?.valId || t.val_id, extra?.cardType || t.card_type, extra?.bankTranId || t.bank_tran_id, Date.now(), tranId);
   return getTransaction(tranId);
 }

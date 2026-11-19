@@ -13,9 +13,11 @@ const cors = require("cors");
 const paymentRoutes = require("./routes/payment");
 
 const app = express();
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true })); // SSLCommerz posts success/fail/cancel/IPN as form data
+app.disable("x-powered-by");
+const siteOrigin = new URL(process.env.SITE_BASE_URL || "http://localhost:5500").origin;
+app.use(cors({ origin: siteOrigin, credentials: true }));
+app.use(express.json({ limit: "32kb" }));
+app.use(express.urlencoded({ extended: false, limit: "16kb", parameterLimit: 40 })); // SSLCommerz posts success/fail/cancel/IPN as form data
 
 app.use("/api/payment", paymentRoutes);
 
