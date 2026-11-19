@@ -89,11 +89,9 @@
     root.innerHTML = `
       <div class="flex items-center justify-between mb-5 flex-wrap gap-3" data-enter>
         <h2 class="font-display text-2xl font-medium">Live Orders</h2>
-        <button id="lo-refresh" class="adm-btn adm-btn-ghost">Refresh</button>
       </div>
       <div class="panel" data-enter><div id="lo-body" class="text-sm text-[var(--alt-muted)]">Loading…</div></div>`;
     root.querySelectorAll("[data-enter]").forEach(el => el.classList.add("in"));
-    document.getElementById("lo-refresh").addEventListener("click", loadOrders);
     await loadOrders();
   };
 
@@ -193,11 +191,9 @@
     root.innerHTML = `
       <div class="flex items-center justify-between mb-5 flex-wrap gap-3" data-enter>
         <h2 class="font-display text-2xl font-medium">Messages</h2>
-        <button id="lm-refresh" class="adm-btn adm-btn-ghost">Refresh</button>
       </div>
       <div class="panel" data-enter><div id="lm-body" class="text-sm text-[var(--alt-muted)]">Loading…</div></div>`;
     root.querySelectorAll("[data-enter]").forEach(el => el.classList.add("in"));
-    document.getElementById("lm-refresh").addEventListener("click", VIEW_RENDERERS["live-messages"]);
     const body = document.getElementById("lm-body");
     let tickets = [];
     try {
@@ -510,6 +506,91 @@
       mutate("PATCH", "/api/admin/custom-requests/" + encodeURIComponent(row.dataset.req), body, "Saved.", load);
     }));
   });
+
+
+  /* ================================================================
+     LIVE UPDATES
+     Every few seconds the panel asks the server what changed. New orders and messages show a
+     toast right away (from any screen); the screen you are looking at repaints by itself when its
+     data changed — but never while you are typing in it or have a side drawer open.
+     ================================================================ */
+  const POLL_MS = 5000;
+  const WATCH = {
+    "live-orders": "/api/admin/orders", "live-messages": "/api/admin/tickets", "live-stats": "/api/admin/stats",
+    "live-customers": "/api/admin/customers", "live-returns": "/api/admin/returns", "live-requests": "/api/admin/custom-requests",
+    "live-reviews": null,   // filter-dependent, handled below
+  };
+  const sigs = {};
+  let seenOrders = null, seenTickets = null, seenRequests = null;
+
+  function currentView(){ const v = document.querySelector(".admin-view.active"); return v ? v.dataset.view : null; }
+  function userBusy(view){
+    const root = document.getElementById("view-" + view);
+    const a = document.activeElement;
+    const typing = a && root && root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    const drawer = document.getElementById("adm-drawer");
+    return typing || (drawer && drawer.classList.contains("open"));
+  }
+  async function peek(path){
+    try { const res = await api("GET", path); return res.ok ? res.data : null; } catch (e) { return null; }
+  }
+
+  async function pollOnce(){
+    if (document.hidden || !AdminAuth.isLoggedIn()) return;
+    const view = currentView();
+
+    // 1) orders + messages + product requests: announce what is new, whichever screen is open
+    const news = [];   // one combined toast (a second toast would replace the first)
+    const [orders, tickets, requests] = await Promise.all([peek("/api/admin/orders"), peek("/api/admin/tickets"), peek("/api/admin/custom-requests")]);
+    if (orders){
+      const ids = new Set((orders.orders || []).map(o => o.id));
+      if (seenOrders){
+        (orders.orders || []).filter(o => !seenOrders.has(o.id)).forEach(o => news.push("New order " + shortRef(o.id) + " · " + (o.customer && o.customer.name) + " · " + money(o.total)));
+      }
+      seenOrders = ids;
+    }
+    if (tickets){
+      const ids = new Set((tickets.tickets || []).map(t => t.id));
+      if (seenTickets) (tickets.tickets || []).filter(t => !seenTickets.has(t.id)).forEach(t => news.push("New message: " + t.subject));
+      seenTickets = ids;
+    }
+    if (requests){
+      const ids = new Set((requests.requests || []).map(r => r.id));
+      if (seenRequests) (requests.requests || []).filter(r => !seenRequests.has(r.id)).forEach(r => news.push("New product request from " + r.name));
+      seenRequests = ids;
+    }
+    if (news.length) adminToast(news.length > 2 ? news.length + " new updates — " + news[0] : news.join("  |  "));
+
+    // 2) repaint the open screen if its data changed
+    if (!view || !(view in WATCH)) return;
+    let path = WATCH[view], data = null;
+    if (view === "live-reviews"){ const f = document.getElementById("rv-filter"); path = "/api/admin/reviews?status=" + encodeURIComponent(f ? f.value : "pending"); }
+    if (path === "/api/admin/orders") data = orders;
+    else if (path === "/api/admin/tickets") data = tickets;
+    else if (path === "/api/admin/custom-requests") data = requests;
+    else data = await peek(path);
+    if (!data) return;
+    const sig = path + JSON.stringify(data);
+    const changed = sigs[view] !== undefined && sigs[view] !== sig;
+    sigs[view] = sig;
+    if (changed && !userBusy(view)) VIEW_RENDERERS[view]();
+  }
+  // opening a screen resets its baseline so the first poll doesn't repaint needlessly
+  // Opening a screen records what the server holds right now as its baseline, so a change that
+  // lands a moment later is noticed (and not mistaken for what was already on screen).
+  async function prime(view){
+    if (!(view in WATCH)) return;
+    let path = WATCH[view];
+    if (view === "live-reviews"){ const f = document.getElementById("rv-filter"); path = "/api/admin/reviews?status=" + encodeURIComponent(f ? f.value : "pending"); }
+    const data = await peek(path);
+    if (data && sigs[view] === undefined) sigs[view] = path + JSON.stringify(data);
+  }
+  const baseSetView = window.setAdminView;
+  window.setAdminView = function(name){ delete sigs[name]; const r = baseSetView.apply(this, arguments); prime(name); return r; };
+  let polling = false;
+  async function tick(){ if (polling) return; polling = true; try { await pollOnce(); } finally { polling = false; } }
+  setInterval(tick, POLL_MS);
+  tick();   // baseline for the "new order/message" toasts
 
   /* Land on live orders after sign-in, and repaint the sidebar with the new group
      (admin.js may already have drawn it before this file ran). */
