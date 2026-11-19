@@ -473,3 +473,20 @@ test("address, ticket and custom request data are isolated by customer", async (
   assert.equal((await respond(owner.cookie)).data.status, "accepted");
   await assert.rejects(respond(owner.cookie), { status: 409 });
 });
+
+test("all catalog seed fields match the storefront source", () => {
+  const source = require("node:fs").readFileSync(require.resolve("../products-data.js"), "utf8");
+  const end = source.indexOf("const CATEGORIES =");
+  assert.ok(end > 0);
+  const products = JSON.parse(require("node:vm").runInNewContext(source.slice(0, end) + "\nJSON.stringify(PRODUCTS)", {}, { timeout: 1000 }));
+  const expected = products.map(product => ({ sizes: [], salePrice: null, badge: null, ...product }));
+  assert.deepEqual(require("./products.json"), expected);
+});
+
+test("admin lockout rejects valid credentials until the lock expires", async () => {
+  const login = candidate => invoke(admin, "/login", "post", { email: process.env.ADMIN_EMAIL, password: candidate });
+  for (let i = 0; i < 5; i++) assert.equal((await login("incorrect fixture")).statusCode, 401);
+  assert.equal((await login(password)).statusCode, 429);
+  db.prepare("UPDATE admin_lockouts SET expires_at = 0 WHERE email = ?").run(process.env.ADMIN_EMAIL);
+  assert.equal((await login(password)).statusCode, 200);
+});
