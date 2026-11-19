@@ -12,10 +12,12 @@ db.prepare("INSERT OR IGNORE INTO review_vote_secret VALUES (1,?)").run(randomBy
 const voteSecret = db.prepare("SELECT secret FROM review_vote_secret WHERE id = 1").get().secret;
 
 function formatReview(row){
+  const names = row.name.trim().split(/\s+/);
+  const author = names.length > 1 ? names[0] + " " + Array.from(names.at(-1))[0] + "." : names[0];
   return {
-    id: row.id, productId: row.product_id, author: row.name.trim().split(/\s+/)[0],
+    id: row.id, author,
     rating: row.rating, text: row.text, photos: JSON.parse(row.photos),
-    pinned: Boolean(row.pinned), reply: row.reply, createdAt: row.created_at, helpfulCount: row.helpful_count,
+    pinned: Boolean(row.pinned), reply: row.reply, at: row.created_at, helpful: row.helpful_count,
   };
 }
 
@@ -33,7 +35,8 @@ reviews.get("/products/:id/reviews", (req, res) => {
   requireInput(Number.isSafeInteger(id) && id > 0, "Invalid product ID.");
   requireInput(db.prepare("SELECT 1 FROM products WHERE id = ? AND enabled = 1").get(id), "Product unavailable.", 404);
   const rows = db.prepare(selectReviews + " WHERE r.product_id = ? AND r.status = 'approved' ORDER BY r.pinned DESC, r.created_at DESC, r.id LIMIT 50 OFFSET ?").all(id, offsetFrom(req));
-  res.json({ ok: true, reviews: rows.map(formatReview) });
+  const summary = db.prepare("SELECT COALESCE(ROUND(AVG(rating),1),0) AS average, COUNT(*) AS count FROM product_reviews WHERE product_id = ? AND status = 'approved'").get(id);
+  res.json({ reviews: rows.map(formatReview), summary });
 });
 
 reviews.post("/me/reviews", requireOrigin, (req, res) => {
@@ -49,7 +52,7 @@ reviews.post("/me/reviews", requireOrigin, (req, res) => {
   atomic(() => {
     const purchase = db.prepare(`SELECT 1 FROM customer_orders co JOIN orders o ON o.id = co.order_id
       JOIN order_items i ON i.order_id = o.id WHERE co.customer_id = ? AND i.product_id = ?
-      AND o.status = 'delivered' AND o.payment_status = 'paid' LIMIT 1`).get(customer.id, productId);
+      AND o.status = 'delivered' LIMIT 1`).get(customer.id, productId);
     requireInput(purchase, "Only delivered purchases may be reviewed.", 403);
     const inserted = db.prepare(`INSERT OR IGNORE INTO product_reviews
       (id,product_id,customer_id,rating,text,photos,created_at) VALUES (?,?,?,?,?,?,?)`)
@@ -78,7 +81,7 @@ adminReviews.get("/reviews", (req, res) => {
   requireInput(status === undefined || ["pending", "approved", "rejected"].includes(status), "Invalid review status.");
   const rows = db.prepare(selectReviews + " WHERE (? IS NULL OR r.status = ?) ORDER BY r.created_at DESC, r.id LIMIT 100 OFFSET ?")
     .all(status ?? null, status ?? null, offsetFrom(req));
-  res.json({ ok: true, reviews: rows.map(row => ({ ...formatReview(row), status: row.status })) });
+  res.json({ ok: true, reviews: rows.map(row => ({ ...formatReview(row), productId: row.product_id, status: row.status })) });
 });
 
 adminReviews.patch("/reviews/:id", requireOrigin, (req, res) => {

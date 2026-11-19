@@ -423,7 +423,8 @@ test("delivered purchases earn one review, moderation controls counts and votes 
   const publicList = async () => (await invoke(reviews, "/products/:id/reviews", "get", null, { id: "1" })).data.reviews;
   assert.deepEqual(await publicList(), []);
   await invoke(adminReviews, "/reviews/:id", "patch", { status: "approved", pinned: true, reply: "Thank you" }, { id: reviewId });
-  assert.equal((await publicList())[0].author, "Fixture");
+  assert.equal((await publicList())[0].author, "Fixture B.");
+  assert.deepEqual((await invoke(reviews, "/products/:id/reviews", "get", null, { id: "1" })).data.summary, { average: 4, count: 1 });
   assert.equal(readProducts()[0].rating, 4);
   assert.equal(readProducts()[0].reviews, 1);
   const vote = cookie => invoke(reviews, "/reviews/:id/helpful", "post", {}, { id: reviewId }, cookie);
@@ -431,7 +432,7 @@ test("delivered purchases earn one review, moderation controls counts and votes 
   assert.equal((await vote(buyer.cookie)).data.counted, false);
   assert.equal((await vote()).data.counted, true);
   assert.equal((await vote()).data.counted, false);
-  assert.equal((await publicList())[0].helpfulCount, 2);
+  assert.equal((await publicList())[0].helpful, 2);
   await invoke(adminReviews, "/reviews/:id", "patch", { status: "rejected" }, { id: reviewId });
   assert.deepEqual(await publicList(), []);
   assert.equal(readProducts()[0].reviews, require("./products.json")[0].reviews);
