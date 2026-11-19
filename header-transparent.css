@@ -1,0 +1,9 @@
+/* Desktop / tablet header: fully transparent (no tint, blur or divider) on every page.
+   Phones keep their own floating capsule header. */
+@media (min-width: 768px){
+  .nav-glass{
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    border-bottom-color: transparent !important; box-shadow: none !important;
+  }
+}
