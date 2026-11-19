@@ -80,3 +80,7 @@ Order email shares RESET_EMAIL_WEBHOOK_URL and RESET_EMAIL_WEBHOOK_SECRET with p
 GET /api/health returns database up with 200 when the orders table is readable and database down with 503 when it is unavailable. From server/, run node backup.js <backup-folder> using the same DATABASE_PATH environment variable as the API. The script uses SQLite's online backup API and checks the copy before reporting success. Each completed copy resides at store.sqlite within a new alt-backup-* subdirectory. Use a private backup folder with restricted permissions. Treat the copy as sensitive customer data.
 
 Routine diagnostics are JSON lines with time, level and event. Order email failures also name the event type. Logs omit customer identifiers, addresses, request bodies, token-bearing URLs and secrets.
+
+### Coupon preview
+
+POST /api/coupons/preview accepts code and subtotal (BDT, up to two decimal places). Use a credentialed request from the configured storefront origin for customer-specific coupons. The response includes ok, type, discountBDT for merchandise, and freeShipping. If a shipping coupon has a cap, the response also includes maxShippingDiscountBDT. Apply the lesser of the delivery charge and that cap in the preview. Coupon preview never uses up a redemption. Checkout validates the coupon again against its server-calculated subtotal and current availability. Preview requests are limited to 30 per IP per minute.

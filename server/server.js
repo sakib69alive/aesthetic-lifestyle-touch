@@ -49,6 +49,7 @@ function limit(max, windowMs){
 app.use("/api", limit(180, 60000));
 const createLimit = limit(15, 60000);
 app.post("/api/orders", createLimit);
+app.post("/api/coupons/preview", limit(30, 60000));
 app.use("/api/contact", limit(5, 60000));
 app.use("/api/admin/login", limit(12, 15 * 60000));
 app.use("/api/payment/init", limit(15, 60000));

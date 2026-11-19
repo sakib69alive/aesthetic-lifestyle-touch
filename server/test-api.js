@@ -346,3 +346,33 @@ test("health reads SQLite and online backup copies committed WAL data", async ()
     await fs.rmdir(folder);
   }
 });
+
+test("coupon preview applies checkout rules without consuming a redemption", async () => {
+  const store = require("./routes/store");
+  const preview = (code, subtotal, cookie) => invoke(store, "/coupons/preview", "post", { code, subtotal }, {}, cookie);
+  const signup = await invoke(customerRoutes, "/signup", "post", {
+    name: "Coupon customer", email: "coupon@example.test", password: randomBytes(24).toString("hex"),
+  });
+  const customerId = signup.data.customer.id;
+  const cookie = "alt_customer=" + signup.session.value;
+  await invoke(admin, "/coupons", "post", {
+    code: "PRIVATE-PREVIEW", type: "percentage", value: 10, minPurchase: 1000,
+    maxDiscount: 500, usageLimit: 1, customerId,
+  });
+  await assert.rejects(preview("PRIVATE-PREVIEW", 20790), { status: 400 });
+  await assert.rejects(preview("PRIVATE-PREVIEW", 999.99, cookie), { status: 400 });
+  await assert.rejects(preview("PRIVATE-PREVIEW", 1000.001, cookie), { status: 400 });
+  const expected = { ok: true, type: "percentage", discountBDT: 500, freeShipping: false };
+  assert.deepEqual((await preview("private-preview", 20790, cookie)).data, expected);
+  assert.deepEqual((await preview("PRIVATE-PREVIEW", 20790, cookie)).data, expected);
+  const order = createOrder({ ...checkout, paymentMethod: "cod", couponCode: "PRIVATE-PREVIEW" }, customerId);
+  assert.equal(order.discount, expected.discountBDT);
+  await assert.rejects(preview("PRIVATE-PREVIEW", 20790, cookie), { status: 400 });
+
+  await invoke(admin, "/coupons", "post", {
+    code: "SHIPPING-PREVIEW", type: "free-shipping", maxDiscount: 50,
+  });
+  assert.deepEqual((await preview("SHIPPING-PREVIEW", 1000)).data, {
+    ok: true, type: "free-shipping", discountBDT: 0, freeShipping: true, maxShippingDiscountBDT: 50,
+  });
+});

@@ -195,6 +195,30 @@ function hash(value){
   return createHash("sha256").update(value).digest("hex");
 }
 
+function quoteCoupon(code, subtotal, customerId){
+  if (!code) return { offer: null, discount: 0 };
+  const offer = db.prepare("SELECT * FROM coupons WHERE code = ? AND enabled = 1").get(code);
+  requireInput(offer && (offer.expires_at === null || offer.expires_at > Date.now()) &&
+    (offer.usage_limit === null || offer.used_count < offer.usage_limit) &&
+    (offer.customer_id === null || offer.customer_id === customerId) &&
+    subtotal >= offer.min_purchase, "Coupon unavailable.");
+  const requested = offer.type === "percentage" ? Math.round(subtotal * offer.value / 100) :
+    offer.type === "fixed" ? offer.value : 0;
+  return { offer, discount: Math.min(subtotal, requested, offer.max_discount ?? subtotal) };
+}
+
+function previewCoupon(body, customerId = null){
+  const code = field(body?.code, 40, "coupon").toUpperCase();
+  const subtotal = body?.subtotal;
+  requireInput(typeof subtotal === "number" && Number.isFinite(subtotal) && subtotal >= 0 &&
+    subtotal <= Number.MAX_SAFE_INTEGER / 100 && Number(subtotal.toFixed(2)) === subtotal, "Invalid subtotal.");
+  const { offer, discount } = quoteCoupon(code, Math.round(subtotal * 100), customerId);
+  const freeShipping = offer.type === "free-shipping";
+  const preview = { ok: true, type: offer.type, discountBDT: discount / 100, freeShipping };
+  if (freeShipping && offer.max_discount !== null) preview.maxShippingDiscountBDT = offer.max_discount / 100;
+  return preview;
+}
+
 function createOrder(body, customerId = null){
   const { customer, shippingAddress, deliveryMethod, paymentMethod, couponCode, notes, items, walletTransactionId, points = 0 } = body;
   const buyer = {
@@ -240,18 +264,8 @@ function createOrder(body, customerId = null){
     });
 
     const subtotal = lines.reduce((sum, line) => sum + line.qty * line.unitMinor, 0);
-    const offer = coupon ? db.prepare("SELECT * FROM coupons WHERE code = ? AND enabled = 1").get(coupon) : null;
-    if (coupon){
-      requireInput(offer && (offer.expires_at === null || offer.expires_at > Date.now()) &&
-        (offer.usage_limit === null || offer.used_count < offer.usage_limit) &&
-        (offer.customer_id === null || offer.customer_id === customerId) &&
-        subtotal >= offer.min_purchase, "Coupon unavailable.");
-      db.prepare("UPDATE coupons SET used_count = used_count + 1 WHERE code = ?").run(coupon);
-    }
-
-    const requestedDiscount = offer?.type === "percentage" ? Math.round(subtotal * offer.value / 100) :
-      offer?.type === "fixed" ? offer.value : 0;
-    const discount = Math.min(subtotal, requestedDiscount, offer?.max_discount ?? subtotal);
+    const { offer, discount } = quoteCoupon(coupon, subtotal, customerId);
+    if (offer) db.prepare("UPDATE coupons SET used_count = used_count + 1 WHERE code = ?").run(coupon);
     const discounted = subtotal - discount;
     const deliveryPrice = address?.district === "Dhaka" ? delivery.priceDhaka : delivery.priceOutside;
     const qualifiesForFreeShipping = settings.freeShippingThreshold !== null && discounted >= Math.round(settings.freeShippingThreshold * 100);
@@ -288,4 +302,4 @@ function createOrder(body, customerId = null){
   return { ok: true, orderId: id, ...prices, token: statusToken, paymentStatus: isWallet ? "pending-verification" : "unpaid" };
 }
 
-module.exports = { atomic, requireInput, field, email, token, hash, createOrder, expireOnlineOrders, restockOrder, onlineExpiryMs, readProducts, loyaltyBalance, addLoyalty, releaseOrderBenefits, awardDelivery };
+module.exports = { atomic, requireInput, field, email, token, hash, createOrder, previewCoupon, expireOnlineOrders, restockOrder, onlineExpiryMs, readProducts, loyaltyBalance, addLoyalty, releaseOrderBenefits, awardDelivery };

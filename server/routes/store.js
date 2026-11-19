@@ -1,7 +1,7 @@
 const express = require("express");
 const { randomUUID } = require("node:crypto");
 const { db } = require("../db");
-const { createOrder, field, email, hash, readProducts } = require("../store");
+const { createOrder, previewCoupon, field, email, hash, readProducts } = require("../store");
 
 const { currentCustomer } = require("./customer");
 const { checkoutSettings } = require("../checkout-settings");
@@ -12,6 +12,10 @@ router.get("/checkout/settings", (req, res) => {
   res.json({ ok: true, settings: { ...settings, deliveryMethods: settings.deliveryMethods.filter(method => method.enabled) } });
 });
 router.get("/products", (req, res) => res.json({ ok: true, products: readProducts() }));
+router.post("/coupons/preview", (req, res) => {
+  const customer = req.get("origin") === req.app.locals.siteOrigin ? currentCustomer(req) : null;
+  res.json(previewCoupon(req.body, customer?.id));
+});
 router.post("/orders", (req, res) => {
   const customer = req.get("origin") === req.app.locals.siteOrigin ? currentCustomer(req) : null;
   const order = createOrder(req.body || {}, customer?.id);
