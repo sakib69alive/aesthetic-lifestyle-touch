@@ -54,8 +54,8 @@
     "id": 6,
     "name": "Echo Speaker",
     "price": 14190,
-    "salePrice": 10890,
     "stock": 22,
+    "salePrice": 10890,
     "colors": [
       "#C9C2B4",
       "#0A0A0A"
@@ -79,6 +79,313 @@
     "stock": 54,
     "colors": [
       "#E8E6E1"
+    ]
+  },
+  {
+    "id": 9,
+    "name": "Noir ANC Headphones",
+    "price": 24990,
+    "stock": 18,
+    "colors": [
+      "#0A0A0A",
+      "#8A8A8A"
+    ]
+  },
+  {
+    "id": 10,
+    "name": "Monitor Headphones",
+    "price": 12990,
+    "stock": 26,
+    "colors": [
+      "#8A8A8A",
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 11,
+    "name": "Studio Wired Headphones",
+    "price": 6490,
+    "stock": 44,
+    "colors": [
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 12,
+    "name": "Pulse Earbuds",
+    "price": 8790,
+    "stock": 60,
+    "salePrice": 6990,
+    "colors": [
+      "#0A0A0A",
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 13,
+    "name": "Pebble Smart Watch",
+    "price": 16490,
+    "stock": 21,
+    "colors": [
+      "#E8E6E1",
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 14,
+    "name": "Rosé Classic Watch",
+    "price": 19990,
+    "stock": 9,
+    "colors": [
+      "#C9C2B4",
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 15,
+    "name": "Potting Trowel",
+    "price": 2490,
+    "stock": 48,
+    "colors": [
+      "#8A8A8A"
+    ]
+  },
+  {
+    "id": 16,
+    "name": "Glide Wireless Mouse",
+    "price": 3990,
+    "stock": 70,
+    "colors": [
+      "#0A0A0A",
+      "#8A8A8A"
+    ]
+  },
+  {
+    "id": 17,
+    "name": "Dot Grid Notebook",
+    "price": 1490,
+    "stock": 120,
+    "colors": [
+      "#0A0A0A",
+      "#E8E6E1"
+    ]
+  },
+  {
+    "id": 18,
+    "name": "Arc Task Lamp",
+    "price": 9290,
+    "stock": 33,
+    "colors": [
+      "#0A0A0A",
+      "#8A8A8A"
+    ]
+  },
+  {
+    "id": 19,
+    "name": "Cluster Pendant Light",
+    "price": 15490,
+    "stock": 12,
+    "colors": [
+      "#C9C2B4",
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 20,
+    "name": "Teal Dome Pendant",
+    "price": 7990,
+    "stock": 25,
+    "colors": [
+      "#8A8A8A",
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 21,
+    "name": "Cone Pendant Lamp",
+    "price": 5990,
+    "stock": 40,
+    "colors": [
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 22,
+    "name": "Slate Vase Trio",
+    "price": 6890,
+    "stock": 29,
+    "colors": [
+      "#8A8A8A",
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 23,
+    "name": "Mint Succulent Planter",
+    "price": 2490,
+    "stock": 80,
+    "colors": [
+      "#E8E6E1",
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 24,
+    "name": "Rattan Lounge Chair",
+    "price": 32990,
+    "stock": 6,
+    "colors": [
+      "#C9C2B4",
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 25,
+    "name": "Moss Velvet Sofa",
+    "price": 74990,
+    "stock": 3,
+    "colors": [
+      "#4F6B52"
+    ]
+  },
+  {
+    "id": 26,
+    "name": "Sand Leather Sofa",
+    "price": 89990,
+    "stock": 2,
+    "colors": [
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 27,
+    "name": "Mustard Armchair",
+    "price": 28990,
+    "stock": 8,
+    "colors": [
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 28,
+    "name": "Pale Blue Stool",
+    "price": 4290,
+    "stock": 34,
+    "colors": [
+      "#E8E6E1"
+    ]
+  },
+  {
+    "id": 29,
+    "name": "Oak Shoe Cabinet",
+    "price": 18990,
+    "stock": 10,
+    "colors": [
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 30,
+    "name": "Sunburst Mirror Duo",
+    "price": 8490,
+    "stock": 17,
+    "colors": [
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 31,
+    "name": "Cloud Ceramic Mug",
+    "price": 1890,
+    "stock": 150,
+    "colors": [
+      "#E8E6E1",
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 32,
+    "name": "Brew Cup Set",
+    "price": 3290,
+    "stock": 45,
+    "colors": [
+      "#E8E6E1",
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 33,
+    "name": "Lavender Hand Cream",
+    "price": 1290,
+    "stock": 90,
+    "colors": [
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 34,
+    "name": "Botanical Skincare Set",
+    "price": 7490,
+    "stock": 24,
+    "colors": [
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 35,
+    "name": "Blush Makeup Set",
+    "price": 5290,
+    "stock": 31,
+    "colors": [
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 36,
+    "name": "Frame Sunglasses",
+    "price": 4890,
+    "stock": 52,
+    "colors": [
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 37,
+    "name": "Everyday Tee",
+    "price": 1990,
+    "stock": 200,
+    "colors": [
+      "#E8E6E1",
+      "#0A0A0A"
+    ]
+  },
+  {
+    "id": 38,
+    "name": "Navy Daypack",
+    "price": 6990,
+    "stock": 37,
+    "colors": [
+      "#0A0A0A",
+      "#8A8A8A"
+    ]
+  },
+  {
+    "id": 39,
+    "name": "Crimson Handbag",
+    "price": 11990,
+    "stock": 14,
+    "colors": [
+      "#0A0A0A",
+      "#C9C2B4"
+    ]
+  },
+  {
+    "id": 40,
+    "name": "Teal Derby Shoes",
+    "price": 14990,
+    "stock": 11,
+    "colors": [
+      "#8A8A8A"
     ]
   }
 ]
