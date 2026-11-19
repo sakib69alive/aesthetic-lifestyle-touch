@@ -6,8 +6,11 @@ const storeRoutes = require("./routes/store");
 const adminRoutes = require("./routes/admin");
 const { customerRoutes, meRoutes } = require("./routes/customer");
 
+const { db } = require("./db");
+const { log } = require("./log");
 const app = express();
 app.disable("x-powered-by");
+app.set("query parser", "simple");
 if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 app.locals.siteOrigin = new URL(process.env.SITE_BASE_URL || "http://localhost:5500").origin;
 app.use(cors({ origin: app.locals.siteOrigin, credentials: true, methods: ["GET", "POST", "PATCH"] }));
@@ -46,6 +49,7 @@ function limit(max, windowMs){
 app.use("/api", limit(180, 60000));
 const createLimit = limit(15, 60000);
 app.post("/api/orders", createLimit);
+app.post("/api/coupons/preview", limit(30, 60000));
 app.use("/api/contact", limit(5, 60000));
 app.use("/api/admin/login", limit(12, 15 * 60000));
 app.use("/api/payment/init", limit(15, 60000));
@@ -58,11 +62,20 @@ app.use("/api/payment", paymentRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/customer", customerRoutes);
 app.use("/api", meRoutes, storeRoutes);
-app.get("/api/health", (req, res) => res.json({ ok: true }));
+app.get("/api/health", (req, res) => {
+  try {
+    db.prepare("SELECT id FROM orders LIMIT 1").get();
+    return res.json({ ok: true, database: "up" });
+  } catch {
+    log("error", "health_database_unavailable");
+    return res.status(503).json({ ok: false, database: "down" });
+  }
+});
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   const status = error.status >= 400 && error.status < 500 ? error.status : 500;
-  const message = status === 500 ? "Internal server error." : error.message;
+  if (status === 500) log("error", "request_failed");
+  const message = status === 500 ? "Internal server error." : error.expose === true ? "Invalid request." : error.message;
   return res.status(status).json({ ok: false, error: message });
 });
 
@@ -70,11 +83,11 @@ if (require.main === module) {
   const { expireOnlineOrders } = require("./store");
   const sweep = () => {
     try { expireOnlineOrders(); }
-    catch { console.error("Could not expire online orders."); }
+    catch { log("error", "order_expiry_failed"); }
   };
   sweep();
   setInterval(sweep, 15000).unref();
   const port = process.env.PORT || 4000;
-  app.listen(port, () => console.log(`Store API listening on port ${port}`));
+  app.listen(port, () => log("info", "api_started"));
 }
 module.exports = app;

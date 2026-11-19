@@ -13,6 +13,7 @@ const { randomUUID } = require("node:crypto");
 const { db, insertTransaction, getTransaction, markTransactionStatus } = require("../db");
 
 const { atomic, expireOnlineOrders } = require("../store");
+const { notifyOrder } = require("../mail");
 const router = express.Router();
 
 db.exec(`CREATE TABLE IF NOT EXISTS payment_reconciliation (
@@ -152,9 +153,10 @@ async function handleGatewayCallback(req, res, outcome){
         markTransactionStatus(tranId, "success", {
           valId, cardType: validation.card_type, bankTranId: validation.bank_tran_id,
         });
-        return true;
+        return changed === 1 ? "order-paid" : "reconciliation";
       });
       if (!settled) return res.sendStatus(409);
+      if (settled === "order-paid") notifyOrder("order.status_changed", transaction.order_id);
     }
     if (ipn) return res.sendStatus(200);
     const query = new URLSearchParams({ payment_return: "1", orderId: transaction.order_id });

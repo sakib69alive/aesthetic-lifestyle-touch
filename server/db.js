@@ -57,6 +57,17 @@ db.exec(`
   );
 `);
 
+db.exec("BEGIN IMMEDIATE");
+try {
+  if (!db.prepare("PRAGMA table_info(tickets)").all().some(column => column.name === "status")){
+    db.exec("ALTER TABLE tickets ADD COLUMN status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed'))");
+  }
+  db.exec("COMMIT");
+} catch (error){
+  db.exec("ROLLBACK");
+  throw error;
+}
+
 function insertTransaction(row){
   const now = Date.now();
   db.prepare(`
