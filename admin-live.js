@@ -92,6 +92,7 @@
         <button id="lo-refresh" class="adm-btn adm-btn-ghost">Refresh</button>
       </div>
       <div class="panel" data-enter><div id="lo-body" class="text-sm text-[var(--alt-muted)]">Loading…</div></div>`;
+    root.querySelectorAll("[data-enter]").forEach(el => el.classList.add("in"));
     document.getElementById("lo-refresh").addEventListener("click", loadOrders);
     await loadOrders();
   };
@@ -195,6 +196,7 @@
         <button id="lm-refresh" class="adm-btn adm-btn-ghost">Refresh</button>
       </div>
       <div class="panel" data-enter><div id="lm-body" class="text-sm text-[var(--alt-muted)]">Loading…</div></div>`;
+    root.querySelectorAll("[data-enter]").forEach(el => el.classList.add("in"));
     document.getElementById("lm-refresh").addEventListener("click", VIEW_RENDERERS["live-messages"]);
     const body = document.getElementById("lm-body");
     let tickets = [];
@@ -245,6 +247,7 @@
         <h2 class="font-display text-2xl font-medium">${E(title)}</h2>${extraHead || ""}
       </div>
       <div class="panel" data-enter><div id="body-${key}" class="text-sm text-[var(--alt-muted)]">Loading…</div></div>`;
+    root.querySelectorAll("[data-enter]").forEach(el => el.classList.add("in"));
     return document.getElementById("body-" + key);
   }
   const num = v => (v === "" || v == null) ? null : Number(v);
