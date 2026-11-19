@@ -38,6 +38,15 @@ atomic(() => {
   `);
 });
 
+atomic(() => {
+  const columns = db.prepare("PRAGMA table_info(custom_product_requests)").all().map(row => row.name);
+  for (const column of ["phone", "product_name", "reference_url", "quotation_notes"]){
+    if (!columns.includes(column)) db.exec("ALTER TABLE custom_product_requests ADD COLUMN " + column + " TEXT");
+  }
+  db.exec("UPDATE custom_product_requests SET status = 'quoted' WHERE status = 'quotation-sent' AND quotation_minor IS NOT NULL");
+  db.exec("UPDATE customer_addresses SET is_default = 1 WHERE id IN (SELECT MIN(id) FROM customer_addresses GROUP BY customer_id HAVING MAX(is_default) = 0)");
+});
+
 function signedIn(req){
   const customer = currentCustomer(req);
   requireInput(customer, "Sign in required.", 401);
@@ -95,6 +104,7 @@ customerData.patch("/me/addresses/:id", requireOrigin, (req, res) => {
     requireInput(row, "Address not found.", 404);
     requireInput(body.isDefault === undefined || typeof body.isDefault === "boolean", "Invalid default flag.");
     const details = addressDetails({ ...JSON.parse(row.details), ...body });
+    requireInput(!(row.is_default && body.isDefault === false), "Select another default address first.", 409);
     const isDefault = body.isDefault ?? Boolean(row.is_default);
     if (isDefault) db.prepare("UPDATE customer_addresses SET is_default = 0 WHERE customer_id = ? AND is_default = 1").run(customerId);
     db.prepare("UPDATE customer_addresses SET details = ?, is_default = ? WHERE id = ?").run(JSON.stringify(details), Number(isDefault), row.id);
@@ -122,13 +132,11 @@ customerData.get("/me/tickets", (req, res) => {
 });
 
 const urgencies = ["low", "normal", "high", "urgent"];
-const requestStatuses = ["submitted", "under-review", "awaiting-confirmation", "quotation-sent",
-  "advance-pending", "advance-paid", "sourcing", "ordered", "in-transit", "arrived", "quality-check",
-  "ready-for-final", "final-pending", "final-paid", "packed", "shipped", "delivered", "completed", "cancelled", "rejected"];
+const requestStatuses = ["under-review", "quoted", "accepted", "declined", "completed"];
 
 function formatRequest(row){
   return { id: row.id, name: row.name, email: row.email, description: row.description, budget: row.budget,
-    urgency: row.urgency, status: row.status, quotation: row.quotation_minor === null ? null : row.quotation_minor / 100,
+    phone: row.phone, productName: row.product_name, referenceUrl: row.reference_url, urgency: row.urgency, status: row.status, quotation: row.quotation_minor === null ? null : { amount: row.quotation_minor / 100, notes: row.quotation_notes || "" },
     createdAt: row.created_at };
 }
 
@@ -138,11 +146,15 @@ customerData.post("/custom-requests", (req, res) => {
   const id = randomUUID();
   const urgency = field(body.urgency ?? "normal", 12, "urgency").toLowerCase();
   requireInput(urgencies.includes(urgency), "Invalid urgency.");
+  const phone = field(body.phone, 24, "phone");
+  requireInput(/^\+?[\d ()-]{7,24}$/.test(phone) && phone.replace(/\D/g, "").length >= 7, "Invalid phone.");
+  const productName = field(body.productName, 160, "product name");
+  const referenceUrl = body.referenceUrl ? require("../product-fields").imageUrl(body.referenceUrl, requireInput) : null;
   const budget = typeof body.budget === "number" ? String(body.budget) : body.budget;
   requireInput(typeof body.budget !== "number" || (Number.isFinite(body.budget) && body.budget >= 0), "Invalid budget.");
-  db.prepare(`INSERT INTO custom_product_requests(id,customer_id,name,email,description,budget,urgency,created_at)
-    VALUES (?,?,?,?,?,?,?,?)`).run(id, customer?.id ?? null, field(body.name ?? customer?.name, 120, "name"),
-    email(body.email ?? customer?.email), field(body.description, 4000, "description"), field(budget, 100, "budget", true), urgency, Date.now());
+  db.prepare(`INSERT INTO custom_product_requests(id,customer_id,name,email,description,budget,urgency,created_at,phone,product_name,reference_url)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(id, customer?.id ?? null, field(body.name ?? customer?.name, 120, "name"),
+    email(body.email ?? customer?.email), field(body.description, 4000, "description"), field(budget, 100, "budget", true), urgency, Date.now(), phone, productName, referenceUrl);
   res.status(201).json({ ok: true, requestId: id, status: "submitted" });
 });
 
@@ -162,12 +174,26 @@ adminRequests.get("/custom-requests", (req, res) => {
 adminRequests.patch("/custom-requests/:id", requireOrigin, (req, res) => {
   const { status, quotation } = req.body || {};
   requireInput(requestStatuses.includes(status), "Invalid request status.");
-  requireInput(quotation == null || (typeof quotation === "number" && Number.isFinite(quotation) && quotation >= 0 &&
-    quotation <= 100000000 && Number(quotation.toFixed(2)) === quotation), "Invalid quotation.");
-  const changed = db.prepare(`UPDATE custom_product_requests SET status = ?,
-    quotation_minor = CASE WHEN ? THEN quotation_minor ELSE ? END WHERE id = ?`)
-    .run(status, Number(quotation === undefined), quotation == null ? null : Math.round(quotation * 100), req.params.id);
+  const amount = quotation?.amount;
+  requireInput(quotation === undefined || (Number.isFinite(amount) && amount >= 0 && amount <= 100000000 &&
+    Number(amount.toFixed(2)) === amount), "Invalid quotation.");
+  const notes = quotation === undefined ? null : field(quotation.notes, 2000, "notes", true);
+  const existing = db.prepare("SELECT quotation_minor FROM custom_product_requests WHERE id = ?").get(req.params.id);
+  requireInput(existing, "Request not found.", 404);
+  requireInput(status !== "quoted" || quotation !== undefined || existing.quotation_minor !== null, "Quotation required.");
+  const changed = db.prepare("UPDATE custom_product_requests SET status = ?, quotation_minor = COALESCE(?,quotation_minor), quotation_notes = COALESCE(?,quotation_notes) WHERE id = ?")
+    .run(status, quotation === undefined ? null : Math.round(amount * 100), notes, req.params.id);
   requireInput(changed.changes === 1, "Request not found.", 404);
+  res.json({ ok: true, status });
+});
+
+customerData.post("/me/custom-requests/:id/respond", requireOrigin, (req, res) => {
+  const customer = signedIn(req);
+  requireInput(typeof req.body?.accept === "boolean", "Invalid response.");
+  const status = req.body.accept ? "accepted" : "declined";
+  const changed = db.prepare("UPDATE custom_product_requests SET status = ? WHERE id = ? AND customer_id = ? AND status = 'quoted' AND quotation_minor IS NOT NULL")
+    .run(status, req.params.id, customer.id);
+  requireInput(changed.changes === 1, "No open quotation.", 409);
   res.json({ ok: true, status });
 });
 

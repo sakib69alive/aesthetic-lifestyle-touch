@@ -462,10 +462,14 @@ test("address, ticket and custom request data are isolated by customer", async (
   assert.equal((await tickets(other.cookie)).data.tickets.length, 0);
 
   const { requestId } = (await invoke(customerData, "/custom-requests", "post", {
-    description: "Find a test product", budget: "500 - 1000", urgency: "High",
+    productName: "Fixture", phone: "01700000000", description: "Find a test product", budget: "500 - 1000", urgency: "High",
   }, {}, owner.cookie)).data;
-  await invoke(adminRequests, "/custom-requests/:id", "patch", { status: "quotation-sent", quotation: 850 }, { id: requestId });
+  await invoke(adminRequests, "/custom-requests/:id", "patch", { status: "quoted", quotation: { amount: 850, notes: "Test" } }, { id: requestId });
   const requests = cookie => invoke(customerData, "/me/custom-requests", "get", null, {}, cookie);
-  assert.equal((await requests(owner.cookie)).data.requests[0].quotation, 850);
+  assert.equal((await requests(owner.cookie)).data.requests[0].quotation.amount, 850);
   assert.equal((await requests(other.cookie)).data.requests.length, 0);
+  const respond = cookie => invoke(customerData, "/me/custom-requests/:id/respond", "post", { accept: true }, { id: requestId }, cookie);
+  await assert.rejects(respond(other.cookie), { status: 409 });
+  assert.equal((await respond(owner.cookie)).data.status, "accepted");
+  await assert.rejects(respond(owner.cookie), { status: 409 });
 });
