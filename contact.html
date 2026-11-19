@@ -196,6 +196,7 @@
 </style>
 <link rel="stylesheet" href="tailwind.css">
 <link rel="stylesheet" href="header-transparent.css">
+<link rel="stylesheet" href="polish.css">
 </head>
 <body>
 
@@ -256,11 +257,11 @@
        HERO
        ============================================================ -->
   <section class="px-6 md:px-10 pt-32 md:pt-44 pb-16 md:pb-20 max-w-3xl mx-auto text-center">
-    <p class="font-mono text-xs tracking-[0.22em] text-[var(--alt-muted)] uppercase mb-5" data-enter>Get in Touch</p>
-    <h1 class="font-display text-3xl md:text-5xl font-medium tracking-tight leading-tight mb-5" data-enter style="transition-delay:0.06s;">
+    <p data-cms="contact.get-in-touch" class="font-mono text-xs tracking-[0.22em] text-[var(--alt-muted)] uppercase mb-5" data-enter>Get in Touch</p>
+    <h1 data-cms="contact.wed-genuinely-like-to-hear" class="font-display text-3xl md:text-5xl font-medium tracking-tight leading-tight mb-5" data-enter style="transition-delay:0.06s;">
       We'd genuinely like to hear from you.
     </h1>
-    <p class="text-base md:text-lg text-[var(--alt-muted)] leading-relaxed max-w-xl mx-auto" data-enter style="transition-delay:0.12s;">
+    <p data-cms="contact.whether-its-a-question-about" class="text-base md:text-lg text-[var(--alt-muted)] leading-relaxed max-w-xl mx-auto" data-enter style="transition-delay:0.12s;">
       Whether it's a question about an order, an idea, or just feedback — a real person reads every message.
     </p>
   </section>
@@ -283,7 +284,7 @@
 
       <!-- Form -->
       <div data-reveal>
-        <h2 class="font-display text-2xl md:text-3xl font-medium tracking-tight mb-8">Send a message.</h2>
+        <h2 data-cms="contact.send-a-message" class="font-display text-2xl md:text-3xl font-medium tracking-tight mb-8">Send a message.</h2>
 
         <div id="cf-form" class="space-y-4">
           <input type="text" id="cf-hp" name="website" autocomplete="off" tabindex="-1" aria-hidden="true" style="position:absolute; left:-9999px; width:1px; height:1px; opacity:0;">
@@ -328,8 +329,8 @@
           <div class="w-14 h-14 rounded-full border border-[var(--alt-border)] flex items-center justify-center mb-5">
             <svg width="22" height="18" viewBox="0 0 24 18" fill="none" stroke="var(--alt-black)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9l7 7L22 2"/></svg>
           </div>
-          <h3 class="font-display text-xl font-medium mb-2">Message sent.</h3>
-          <p class="text-sm text-[var(--alt-muted)] max-w-xs">We'll get back to you as soon as we can — usually within a business day.</p>
+          <h3 data-cms="contact.message-sent" class="font-display text-xl font-medium mb-2">Message sent.</h3>
+          <p data-cms="contact.well-get-back-to-you" class="text-sm text-[var(--alt-muted)] max-w-xs">We'll get back to you as soon as we can — usually within a business day.</p>
         </div>
       </div>
 
@@ -337,29 +338,29 @@
       <div data-reveal style="transition-delay:0.1s;">
        <details class="m-acc" open>
         <summary class="m-acc-sum"><span>Hours &amp; location</span><svg class="m-acc-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-        <h2 class="font-display text-2xl md:text-3xl font-medium tracking-tight mb-8">Good to know.</h2>
+        <h2 data-cms="contact.good-to-know" class="font-display text-2xl md:text-3xl font-medium tracking-tight mb-8">Good to know.</h2>
         <div class="grid grid-cols-2 gap-6 mb-8">
           <div>
-            <p class="font-mono text-[11px] uppercase tracking-widest text-[var(--alt-muted)] mb-2">Office Location</p>
+            <p data-cms="contact.office-location" class="font-mono text-[11px] uppercase tracking-widest text-[var(--alt-muted)] mb-2">Office Location</p>
             <p class="text-sm">Dhaka, Bangladesh</p>
           </div>
           <div>
-            <p class="font-mono text-[11px] uppercase tracking-widest text-[var(--alt-muted)] mb-2">Business Hours</p>
+            <p data-cms="contact.business-hours" class="font-mono text-[11px] uppercase tracking-widest text-[var(--alt-muted)] mb-2">Business Hours</p>
             <p class="text-sm">Sat–Thu, 10am–7pm</p>
           </div>
           <div>
-            <p class="font-mono text-[11px] uppercase tracking-widest text-[var(--alt-muted)] mb-2">Response Time</p>
+            <p data-cms="contact.response-time" class="font-mono text-[11px] uppercase tracking-widest text-[var(--alt-muted)] mb-2">Response Time</p>
             <p class="text-sm">Usually within 1 business day</p>
           </div>
           <div>
-            <p class="font-mono text-[11px] uppercase tracking-widest text-[var(--alt-muted)] mb-2">Support Availability</p>
+            <p data-cms="contact.support-availability" class="font-mono text-[11px] uppercase tracking-widest text-[var(--alt-muted)] mb-2">Support Availability</p>
             <p class="text-sm">Email always open</p>
           </div>
         </div>
         <div class="ct-map-placeholder">
           <div class="text-center">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--alt-muted)" stroke-width="1.5" class="mx-auto mb-2"><path d="M12 21s7-6.5 7-11a7 7 0 1 0-14 0c0 4.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
-            <p class="text-xs text-[var(--alt-muted)] font-mono">Map preview coming soon</p>
+            <p data-cms="contact.map-preview-coming-soon" class="text-xs text-[var(--alt-muted)] font-mono">Map preview coming soon</p>
           </div>
         </div>
 
@@ -370,7 +371,7 @@
             </div>
             <div>
               <p class="text-sm font-medium">AI Support Assistant</p>
-              <p class="text-xs text-[var(--alt-muted)]">Instant answers, any time — in progress.</p>
+              <p data-cms="contact.instant-answers-any-time-in" class="text-xs text-[var(--alt-muted)]">Instant answers, any time — in progress.</p>
             </div>
           </div>
           <span class="ct-soon">Coming Soon</span>
@@ -384,8 +385,8 @@
        FAQ PREVIEW
        ============================================================ -->
   <section class="px-6 md:px-10 py-16 md:py-20 max-w-3xl mx-auto">
-    <p class="font-mono text-xs tracking-[0.22em] text-[var(--alt-muted)] uppercase mb-4" data-reveal>Before You Write In</p>
-    <h2 class="font-display text-2xl md:text-4xl font-medium tracking-tight mb-10" data-reveal style="transition-delay:0.06s;">A few quick answers.</h2>
+    <p data-cms="contact.before-you-write-in" class="font-mono text-xs tracking-[0.22em] text-[var(--alt-muted)] uppercase mb-4" data-reveal>Before You Write In</p>
+    <h2 data-cms="contact.a-few-quick-answers" class="font-display text-2xl md:text-4xl font-medium tracking-tight mb-10" data-reveal style="transition-delay:0.06s;">A few quick answers.</h2>
     <div id="ct-faq-list" data-reveal style="transition-delay:0.1s;"></div>
   </section>
 

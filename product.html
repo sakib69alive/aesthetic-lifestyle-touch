@@ -491,6 +491,7 @@
 </style>
 <link rel="stylesheet" href="tailwind.css">
 <link rel="stylesheet" href="header-transparent.css">
+<link rel="stylesheet" href="polish.css">
 </head>
 
 <body>
@@ -572,7 +573,7 @@
   <!-- ============================================================
        BREADCRUMB — populated by JS once the product is resolved
        ============================================================ -->
-  <nav aria-label="Breadcrumb" class="pt-28 md:pt-32 pb-2 px-6 md:px-10">
+  <nav aria-label="Breadcrumb" class="pt-28 md:pt-40 pb-2 px-6 md:px-10">
     <div id="breadcrumb" data-enter class="max-w-7xl mx-auto flex items-center gap-2 text-xs md:text-sm text-[var(--alt-muted)] font-mono flex-wrap"></div>
   </nav>
 
@@ -1699,5 +1700,45 @@ window.addEventListener("load", () => {
 } // end if (product)
 </script>
 
+
+<!-- Desktop buy bar: appears in the header's place once the main Add to Cart button has scrolled out of view -->
+<script>
+(function(){
+  if (typeof product === "undefined" || !product || !window.matchMedia("(min-width: 1024px)").matches) return;
+  const actions = document.getElementById("pdp-actions");
+  const mainBtn = document.getElementById("add-cart-btn");
+  if (!actions || !mainBtn) return;
+  const style = document.createElement("style");
+  style.textContent = `
+    #buy-bar{ position: fixed; top: 0; left: 0; right: 0; z-index: 49; height: 68px; display: flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,0.96); border-bottom: 1px solid var(--alt-border);
+      transform: translateY(-100%); transition: transform 0.4s cubic-bezier(0.16,1,0.3,1); }
+    :root[data-theme="dark"] #buy-bar{ background: rgba(10,10,10,0.96); }
+    #buy-bar.show{ transform: translateY(0); }
+    #buy-bar .bb-in{ width: 100%; max-width: 80rem; padding: 0 40px; display: flex; align-items: center; gap: 16px; }
+    #buy-bar img{ width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--alt-surface); }
+    #buy-bar .bb-name{ font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 500; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #buy-bar .bb-price{ font-family: 'JetBrains Mono', monospace; font-size: 14px; }
+    #buy-bar button{ padding: 11px 26px; border-radius: 999px; background: var(--alt-black); color: var(--alt-white); font-size: 13px; font-weight: 500; }
+    @media (prefers-reduced-motion: reduce){ #buy-bar{ transition: none; } }`;
+  document.head.appendChild(style);
+  const bar = document.createElement("div");
+  bar.id = "buy-bar";
+  bar.setAttribute("aria-hidden", "true");
+  const price = product.salePrice || product.price;
+  bar.innerHTML = '<div class="bb-in"><img alt="" src="' + escapeHTML(product.img) + '"><span class="bb-name">' + escapeHTML(product.name) + '</span><span class="bb-price">' + escapeHTML(bdt(price)) + '</span><button type="button">' + (product.stock === 0 ? "Sold out" : "Add to Cart") + '</button></div>';
+  document.body.appendChild(bar);
+  const btn = bar.querySelector("button");
+  if (product.stock === 0) btn.disabled = true;
+  btn.addEventListener("click", () => mainBtn.click());
+  new IntersectionObserver(entries => {
+    const e = entries[0];
+    // show once the buttons are above the viewport (scrolled past), not when they are simply below the fold
+    const pastIt = !e.isIntersecting && e.boundingClientRect.bottom < 0;
+    bar.classList.toggle("show", pastIt);
+    bar.setAttribute("aria-hidden", pastIt ? "false" : "true");
+  }, { threshold: 0 }).observe(actions);
+})();
+</script>
 </body>
 </html>

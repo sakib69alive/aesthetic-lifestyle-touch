@@ -32,104 +32,119 @@
 .mnav-trigger.open .mnav-bar:nth-child(2){ opacity: 0; }
 .mnav-trigger.open .mnav-bar:nth-child(3){ transform: translateY(-6.6px) rotate(-45deg); }
 
-/* ================= FULL-SCREEN MENU OVERLAY ================= */
+/* ================= FULL-SCREEN MENU ================= */
 #mnav-overlay{
-  position: fixed; inset: 0; z-index: 200;
-  background: var(--alt-white);
-  opacity: 0; pointer-events: none;
-  transform: scale(1.02);
-  transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.16,1,0.3,1);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: calc(28px + var(--sat)) 28px calc(28px + var(--sab));
-  overflow: hidden;
+  --menu-paper: #f8f6f0;
+  --menu-ink: #22201c;
+  --menu-muted: #625c51;
+  --menu-line: #ded8ca;
+  --menu-accent: #eee7d8;
+  position: fixed; inset: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0;
+  background: var(--menu-paper);
+  color: var(--menu-ink);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-#mnav-overlay.open{ opacity: 1; pointer-events: all; transform: scale(1); }
-
-.mnav-glow{
-  position: absolute; top: -140px; right: -120px; width: 420px; height: 420px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(201,194,180,0.4), transparent 70%);
-  pointer-events: none;
+#mnav-overlay[open]{ animation: mnav-enter .24s ease-out; }
+@keyframes mnav-enter{ from{ opacity: 0; transform: translateY(8px); } }
+:root[data-theme="dark"] #mnav-overlay{
+  --menu-paper: #191815;
+  --menu-ink: #f4efe6;
+  --menu-muted: #bbb09e;
+  --menu-line: #403a30;
+  --menu-accent: #312b22;
 }
-
+.mnav-panel{
+  box-sizing: border-box;
+  width: min(100%, 500px);
+  min-height: 100%;
+  margin-inline: auto;
+  padding: calc(22px + var(--sat)) max(22px, var(--sar)) calc(20px + var(--sab)) max(22px, var(--sal));
+  display: flex; flex-direction: column;
+}
+.mnav-head, .mnav-brand, .mnav-link, .mnav-theme{
+  display: flex; align-items: center;
+}
+.mnav-head, .mnav-link, .mnav-theme{ justify-content: space-between; }
+.mnav-head{
+  margin-bottom: clamp(22px, 5vh, 42px);
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--menu-line);
+}
+.mnav-brand{
+  gap: 11px;
+  font: 600 14px/1.15 'Space Grotesk', sans-serif;
+  letter-spacing: .13em; text-transform: uppercase;
+}
+.mnav-brand img{
+  flex: none; padding: 5px; border-radius: 50%;
+  background: #f5f0e3; border: 1px solid var(--menu-line);
+}
+.mnav-brand small{
+  display: block; margin-top: 5px;
+  color: var(--menu-muted);
+  font-size: 9px; font-weight: 500; letter-spacing: .18em;
+}
 .mnav-close{
-  position: absolute; top: calc(20px + var(--sat)); right: 20px;
-  width: 44px; height: 44px; border-radius: 999px;
-  display: flex; align-items: center; justify-content: center;
-  border: 1px solid var(--alt-border); color: var(--alt-black);
-  transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), background-color 0.2s ease;
-}
-#mnav-overlay.open .mnav-close{ animation: mnav-close-in 0.5s cubic-bezier(0.34,1.56,0.64,1) 0.15s backwards; }
-.mnav-close:hover{ background: var(--alt-surface); transform: rotate(90deg); }
-@keyframes mnav-close-in{ from{ opacity:0; transform: scale(0.6) rotate(-45deg); } to{ opacity:1; transform: scale(1) rotate(0); } }
-
-.mnav-links{
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  position: relative; z-index: 1;
+  display: grid; place-items: center;
+  flex: 0 0 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--menu-line); color: var(--menu-ink);
 }
 .mnav-link{
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(2rem, 9vw, 2.6rem);
-  font-weight: 500; letter-spacing: -0.01em;
-  color: var(--alt-black); padding: 10px 4px;
-  opacity: 0; transform: translateY(14px);
-  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.16,1,0.3,1), color 0.25s ease;
-  display: inline-block;
+  gap: 12px; min-height: clamp(52px, 8.4vh, 68px);
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--menu-line);
+  font: 500 clamp(1.65rem, 7.5vw, 2.25rem)/1.15 'Space Grotesk', sans-serif;
+  letter-spacing: -.04em;
+  color: var(--menu-ink);
 }
-#mnav-overlay.open .mnav-link{ opacity: 1; transform: translateY(0); }
-#mnav-overlay.open .mnav-link:nth-child(1){ transition-delay: 0.08s; }
-#mnav-overlay.open .mnav-link:nth-child(2){ transition-delay: 0.14s; }
-#mnav-overlay.open .mnav-link:nth-child(3){ transition-delay: 0.2s; }
-#mnav-overlay.open .mnav-link:nth-child(4){ transition-delay: 0.26s; }
-#mnav-overlay.open .mnav-link:nth-child(5){ transition-delay: 0.32s; }
-.mnav-link.active{ color: var(--alt-muted); text-decoration: line-through; text-decoration-color: var(--alt-border); text-decoration-thickness: 2px; }
-/* :active fires identically on a mouse press (desktop) and a touch
-   (mobile) — unlike :hover, which only exists on desktop — so this is
-   the one feedback state guaranteed to show up on every device. */
-#mnav-overlay.open .mnav-link:active{ transform: translateY(0) scale(0.94); color: var(--alt-muted); }
-
-.mnav-divider{
-  width: 40px; height: 1px; background: var(--alt-border); margin: 26px 0 22px;
-  opacity: 0; transition: opacity 0.5s ease 0.36s;
-  position: relative; z-index: 1;
+.mnav-link[aria-current="page"]{
+  background: var(--menu-accent);
+  border-color: transparent; border-radius: 8px;
 }
-#mnav-overlay.open .mnav-divider{ opacity: 1; }
-
+.mnav-link svg{ flex: none; color: var(--menu-muted); }
+.mnav-link[aria-current="page"] svg{ color: var(--menu-ink); }
 .mnav-quick{
-  display: flex; align-items: center; gap: 22px; flex-wrap: wrap; justify-content: center;
-  opacity: 0; transform: translateY(10px);
-  transition: opacity 0.5s ease 0.4s, transform 0.5s cubic-bezier(0.16,1,0.3,1) 0.4s;
-  position: relative; z-index: 1;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: clamp(18px, 4vh, 30px);
 }
-#mnav-overlay.open .mnav-quick{ opacity: 1; transform: translateY(0); }
 .mnav-quick-link{
-  font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--alt-muted);
-  padding: 10px 6px; transition: color 0.2s ease, transform 0.15s ease;
-  display: inline-block;
+  display: flex; align-items: center;
+  min-height: 46px; padding: 8px 11px;
+  border: 1px solid var(--menu-line); border-radius: 8px;
+  color: var(--menu-ink);
+  font: 500 13px/1.25 Inter, sans-serif;
+  text-align: left;
 }
-.mnav-quick-link:hover{ color: var(--alt-black); }
-.mnav-quick-link:active{ color: var(--alt-black); transform: scale(0.92); }
-button.mnav-quick-link{ background: none; border: none; cursor: pointer; font: inherit; }
+.mnav-theme{
+  gap: 10px;
+  min-height: 52px;
+  margin-top: auto; padding: 8px 2px;
+  border-top: 1px solid var(--menu-line);
+  color: var(--menu-muted);
+  font: 500 13px/1.25 Inter, sans-serif;
+  text-align: left;
+}
+.mnav-switch{
+  display: flex; align-items: center;
+  width: 36px; height: 22px; padding: 3px; border-radius: 999px;
+  border: 1px solid var(--menu-line); background: var(--menu-accent);
+}
+.mnav-switch::before{
+  content: ""; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--menu-muted);
+  transition: transform .18s ease;
+}
+.mnav-theme[aria-pressed="true"] .mnav-switch::before{ transform: translateX(14px); }
+#mnav-overlay :is(a, button):focus-visible{ outline: 2px solid var(--menu-muted); outline-offset: -3px; }
+#mnav-overlay :is(.mnav-close, .mnav-link, .mnav-quick-link):active{ background: var(--menu-accent); }
 
 .theme-label-dark{ display: none; }
 :root[data-theme="dark"] .theme-label-light{ display: none; }
 :root[data-theme="dark"] .theme-label-dark{ display: inline; }
-
-.mnav-tag{
-  position: absolute; bottom: calc(24px + var(--sab)); left: 0; right: 0; text-align: center;
-  font-family: 'Space Grotesk', sans-serif; font-size: 11px; letter-spacing: 0.06em;
-  color: var(--alt-border);
-  opacity: 0; transition: opacity 0.6s ease 0.5s;
-}
-#mnav-overlay.open .mnav-tag{ opacity: 1; }
-.mnav-tag span{ color: var(--alt-muted); }
-/* --alt-border/--alt-muted both flip toward near-black in dark mode,
-   landing on the (also-flipped, near-black) overlay background — two
-   dark tones on dark, unreadable. Pin both to a translucent white here
-   instead, scoped to dark mode only. */
-:root[data-theme="dark"] .mnav-tag{ color: rgba(255,255,255,0.3); }
-:root[data-theme="dark"] .mnav-tag span{ color: rgba(255,255,255,0.55); }
 
 /* ================= BOTTOM DOCK (phones) =================
    An edge-to-edge dock instead of a floating pill: a hairline on top, six equal tabs,
@@ -200,7 +215,7 @@ button.mnav-quick-link{ background: none; border: none; cursor: pointer; font: i
 #mnav-offline.show{ transform: translateY(0); }
 
 @media (prefers-reduced-motion: reduce){
-  .mnav-bar, #mnav-overlay, .mnav-close, .mnav-link, .mnav-divider, .mnav-quick, .mnav-tag, .mnav-bb-item, .mnav-bb-badge, #mnav-offline{
+  .mnav-bar, #mnav-overlay, .mnav-switch::before, .mnav-bb-item, .mnav-bb-badge, #mnav-offline{
     transition: none !important; animation: none !important;
   }
 }

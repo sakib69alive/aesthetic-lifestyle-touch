@@ -27,90 +27,100 @@ function initMobileNav(){
      ================================================================ */
   function buildMenuOverlay(){
     const desktopLinks = Array.from(header.querySelectorAll("nav a.nav-link"));
-    const linksHTML = desktopLinks.map(a => `
-      <a href="${a.getAttribute("href")}" class="mnav-link ${a.classList.contains("active") ? "active" : ""}">${a.textContent.trim()}</a>
-    `).join("");
-
     const loggedIn = typeof Auth !== "undefined" && Auth.isLoggedIn();
-    /* product.html has no bottom bar, and on phones its header drops the
-       search icon (see mobile.css) — so the menu carries Search there. */
-    const menuSearch = hasProductMobileBar && window.matchMedia("(max-width: 767px)").matches;
-    const wrap = document.createElement("div");
-    wrap.innerHTML = `
-      <div id="mnav-overlay" role="dialog" aria-modal="true" aria-label="Menu">
-        <div class="mnav-glow" aria-hidden="true"></div>
-        <button id="mnav-close" type="button" aria-label="Close menu" class="mnav-close">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
-        <nav class="mnav-links" aria-label="Main">${linksHTML}</nav>
-        <div class="mnav-divider" aria-hidden="true"></div>
-        <div class="mnav-quick">
-          ${menuSearch ? `<button type="button" class="mnav-quick-link" data-mnav-search>Search</button>` : ""}
-          <a href="account.html" class="mnav-quick-link">${loggedIn ? "My Account" : "Sign In / Register"}</a>
+    const arrow = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>';
+    const overlay = document.createElement("dialog");
+    overlay.id = "mnav-overlay";
+    overlay.setAttribute("aria-label", "Menu");
+    overlay.innerHTML = `
+      <div class="mnav-panel">
+        <div class="mnav-head">
+          <div class="mnav-brand">
+            <img src="logo-mark.svg" width="42" height="42" alt="">
+            <span>Aesthetic <small>Lifestyle Touch</small></span>
+          </div>
+          <button id="mnav-close" type="button" aria-label="Close menu" class="mnav-close" autofocus>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <nav class="mnav-links" aria-label="Main"></nav>
+        <nav class="mnav-quick" aria-label="Shopping shortcuts">
+          ${hasProductMobileBar ? '<button type="button" class="mnav-quick-link" data-mnav-search>Search</button>' : ""}
+          <a href="${loggedIn ? "dashboard.html" : "account.html"}" class="mnav-quick-link">${loggedIn ? "My Account" : "Sign in / Register"}</a>
           <a href="wishlist.html" class="mnav-quick-link">Wishlist</a>
           <a href="dashboard.html" class="mnav-quick-link">${loggedIn ? "My Orders" : "Track Order"}</a>
           <a href="request-product.html" class="mnav-quick-link">Request a Product</a>
-          <button type="button" class="mnav-quick-link theme-toggle-btn" aria-label="Toggle dark mode">
-            <span class="theme-label-light">Switch to Dark Mode</span>
-            <span class="theme-label-dark">Switch to Light Mode</span>
-          </button>
-        </div>
-        <p class="mnav-tag">AESTHETIC <span>LIFESTYLE TOUCH</span></p>
+        </nav>
+        <button type="button" class="mnav-theme theme-toggle-btn" aria-label="Dark mode">
+          <span class="theme-label-light">Switch to dark mode</span>
+          <span class="theme-label-dark">Switch to light mode</span>
+          <span class="mnav-switch" aria-hidden="true"></span>
+        </button>
       </div>
     `;
-    document.body.appendChild(wrap);
-    const menuSearchBtn = wrap.querySelector("[data-mnav-search]");
-    if (menuSearchBtn) menuSearchBtn.addEventListener("click", () => { if (typeof Search !== "undefined") Search.open(); });
-  }
-
-  function openMenu(){
-    const trigger = document.getElementById("mnav-trigger");
-    document.getElementById("mnav-overlay").classList.add("open");
-    if (trigger){ trigger.classList.add("open"); trigger.setAttribute("aria-expanded", "true"); }
-    document.documentElement.style.overflow = "hidden";
-    const firstLink = document.querySelector(".mnav-link");
-    if (firstLink && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) firstLink.focus({ preventScroll: true });
-  }
-  function closeMenu(){
-    const trigger = document.getElementById("mnav-trigger");
-    document.getElementById("mnav-overlay").classList.remove("open");
-    if (trigger){ trigger.classList.remove("open"); trigger.setAttribute("aria-expanded", "false"); }
-    document.documentElement.style.overflow = "";
+    const links = overlay.querySelector(".mnav-links");
+    for (const desktopLink of desktopLinks){
+      const link = document.createElement("a");
+      link.className = "mnav-link";
+      link.href = desktopLink.getAttribute("href");
+      link.textContent = desktopLink.textContent.trim();
+      if (desktopLink.classList.contains("active")) link.setAttribute("aria-current", "page");
+      link.insertAdjacentHTML("beforeend", arrow);
+      links.appendChild(link);
+    }
+    document.body.appendChild(overlay);
+    if (typeof wireThemeToggles === "function") wireThemeToggles();
   }
 
   function wireMenuTrigger(){
     let trigger = header.querySelector('button[aria-label="Menu"]');
     const iconRow = header.querySelector(".flex.items-center.gap-5");
-    if (trigger){
-      trigger.setAttribute("aria-label", "Open menu");
-    } else if (iconRow){
+    if (!trigger && iconRow){
       trigger = document.createElement("button");
       trigger.type = "button";
-      trigger.setAttribute("aria-label", "Open menu");
       trigger.className = "md:hidden";
       iconRow.appendChild(trigger);
-    } else {
-      return;
+    }
+    if (!trigger) return;
+
+    const overlay = document.getElementById("mnav-overlay");
+    let previousOverflow;
+    function closeMenu(){
+      if (!overlay.open) return;
+      overlay.close();
+      trigger.classList.remove("open");
+      trigger.setAttribute("aria-expanded", "false");
+      document.documentElement.style.overflow = previousOverflow;
     }
 
     trigger.id = "mnav-trigger";
     trigger.classList.add("mnav-trigger");
+    trigger.setAttribute("aria-label", "Open menu");
+    trigger.setAttribute("aria-controls", overlay.id);
     trigger.setAttribute("aria-expanded", "false");
-    trigger.innerHTML = `<span class="mnav-bar"></span><span class="mnav-bar"></span><span class="mnav-bar"></span>`;
+    trigger.innerHTML = '<span class="mnav-bar"></span><span class="mnav-bar"></span><span class="mnav-bar"></span>';
 
     trigger.addEventListener("click", () => {
-      const overlay = document.getElementById("mnav-overlay");
-      if (overlay.classList.contains("open")) closeMenu(); else openMenu();
+      previousOverflow = document.documentElement.style.overflow;
+      overlay.showModal();
+      overlay.scrollTop = 0;
+      trigger.classList.add("open");
+      trigger.setAttribute("aria-expanded", "true");
+      document.documentElement.style.overflow = "hidden";
     });
-    document.getElementById("mnav-close").addEventListener("click", closeMenu);
-    document.getElementById("mnav-overlay").addEventListener("click", (e) => {
-      if (e.target.id === "mnav-overlay") closeMenu();
+    overlay.querySelector("#mnav-close").addEventListener("click", closeMenu);
+    overlay.addEventListener("cancel", event => {
+      event.preventDefault();
+      closeMenu();
     });
-    document.querySelectorAll(".mnav-link, .mnav-quick-link").forEach(a => a.addEventListener("click", closeMenu));
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && document.getElementById("mnav-overlay").classList.contains("open")) closeMenu();
+    overlay.addEventListener("click", event => {
+      if (event.target.closest("a")) closeMenu();
+      if (event.target.closest("[data-mnav-search]") && typeof Search !== "undefined"){
+        closeMenu();
+        Search.open();
+      }
     });
-    window.matchMedia("(min-width: 768px)").addEventListener("change", (e) => { if (e.matches) closeMenu(); });
+    window.matchMedia("(min-width: 768px)").addEventListener("change", event => { if (event.matches) closeMenu(); });
   }
 
   /* ================================================================

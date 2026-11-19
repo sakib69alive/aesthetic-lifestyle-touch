@@ -12,14 +12,37 @@
    - Keyboard, anchors, scrollIntoView, window.scrollTo(...) all keep
      working: any scroll we didn't cause re-syncs the position.
    ================================================================ */
+/* ---------------- HEADER STATE ----------------
+   html.hdr-scrolled : the page has moved, so the (transparent) header gets a clean surface and a hairline.
+   html.hdr-hidden   : on desktop the header slides away while scrolling down and returns on the way up,
+                       so it never sits on top of headings and photos. Only classes change here (cheap). */
+(function(){
+  var root = document.documentElement, lastY = window.scrollY, ticking = false;
+  var wide = window.matchMedia("(min-width: 768px)");
+  function typingInHeader(){
+    var h = document.querySelector("header"), a = document.activeElement;
+    return !!(h && a && h.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
+  function update(){
+    var y = Math.max(0, window.scrollY), dy = y - lastY;
+    root.classList.toggle("hdr-scrolled", y > 24);
+    if (wide.matches && y > 160 && root.style.overflow !== "hidden" && !typingInHeader()){
+      if (dy > 6) root.classList.add("hdr-hidden"); else if (dy < -6) root.classList.remove("hdr-hidden");
+    } else root.classList.remove("hdr-hidden");
+    if (Math.abs(dy) > 6) lastY = y;
+    ticking = false;
+  }
+  window.addEventListener("scroll", function(){ if (!ticking){ ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
+})();
+
+/* ---------------- INERTIA SCROLL ----------------
+   Adaptive: it watches its own frame times and, if the machine can't hold the glide smoothly,
+   switches itself off for good (remembered in localStorage) and native scrolling takes over. */
 (function(){
   if (window.__altInertiaScroll) return;
+  try { if (localStorage.getItem("alt_no_inertia") === "1") return; } catch (e) { /* storage blocked */ }
   window.__altInertiaScroll = true;
-
-  // Switched off on purpose: native scrolling runs on the compositor (smooth even while the page loads images),
-  // while this glide re-scrolls from the main thread on every frame and made long product grids feel laggy.
-  // Remove the next line to bring the glide back.
-  return;
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   if (!window.matchMedia("(pointer: fine)").matches) return; // touch-first devices: stay native
@@ -60,7 +83,19 @@
            getComputedStyle(document.body).overflow === "hidden" && document.body.style.overflow === "hidden";
   }
 
+  var slow = 0, off = false;
+  function disableGlide(){
+    off = true;
+    if (rafId){ cancelAnimationFrame(rafId); rafId = 0; }
+    window.removeEventListener("wheel", onWheel, { passive: false });
+    try { localStorage.setItem("alt_no_inertia", "1"); } catch (e) { /* ignore */ }
+  }
   function step(now){
+    var raw = now - lastT;
+    if (lastT && raw > 0 && raw < 250){            // ignore the first frame and tab-switch gaps
+      slow = raw > 30 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow >= 12){ current = target = window.scrollY; disableGlide(); return; }   // can't hold ~30fps: give up gracefully
+    }
     var dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
     lastT = now;
     var diff = target - current;
@@ -78,7 +113,7 @@
   function onWheel(e){
     if (e.defaultPrevented || e.ctrlKey || e.metaKey) return;
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;          // horizontal gesture
-    if (locked()) return;
+    if (off || document.hidden || locked()) return;
     if (insideScrollableBox(e.target)) return;
 
     var dy = e.deltaY;

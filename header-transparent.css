@@ -5,5 +5,14 @@
     background: transparent !important;
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     border-bottom-color: transparent !important; box-shadow: none !important;
+    transition: transform 0.4s cubic-bezier(0.16,1,0.3,1), background-color 0.3s ease, border-color 0.3s ease;
   }
+  /* once the page has moved: a clean surface + hairline (no blur — blur re-paints every scroll frame) */
+  html.hdr-scrolled .nav-glass{
+    background: rgba(255,255,255,0.95) !important;
+    border-bottom-color: var(--alt-border) !important;
+  }
+  :root[data-theme="dark"].hdr-scrolled .nav-glass{ background: rgba(10,10,10,0.95) !important; }
+  /* scrolling down: slide away; scrolling up: back */
+  html.hdr-hidden .nav-glass{ transform: translateY(-100%); }
 }

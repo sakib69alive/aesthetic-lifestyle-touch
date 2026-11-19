@@ -1,0 +1,9 @@
+/* Shared visual polish (loaded after each page's own styles).
+   Reveal-on-scroll: shorter travel and duration, so text and photos of one section arrive
+   together instead of the photo "running ahead" of the page. */
+[data-reveal]:not(.in){ transform: translateY(12px); }
+[data-enter]:not(.in){ transform: translateY(12px); }
+[data-reveal], [data-enter]{ transition-duration: 0.55s, 0.55s; }
+@media (prefers-reduced-motion: reduce){
+  [data-reveal], [data-enter]{ transition: none; transform: none; opacity: 1; }
+}

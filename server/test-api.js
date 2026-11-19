@@ -490,3 +490,19 @@ test("admin lockout rejects valid credentials until the lock expires", async () 
   db.prepare("UPDATE admin_lockouts SET expires_at = 0 WHERE email = ?").run(process.env.ADMIN_EMAIL);
   assert.equal((await login(password)).statusCode, 200);
 });
+
+test("editable page content: public read, validated admin writes, photos must be https", async () => {
+  const { publicContent, adminContent } = require("./routes/site-content");
+  assert.deepEqual((await invoke(publicContent, "/site-content", "get", undefined)).data, { ok: true, content: {} });
+  const ok = await invoke(adminContent, "/site-content", "patch", { changes: { "about.hero": "A new headline", "about.img-1": "https://images.example.test/a.jpg" } });
+  assert.equal(ok.statusCode, 200);
+  const read = (await invoke(publicContent, "/site-content", "get", undefined)).data.content;
+  assert.equal(read["about.hero"], "A new headline");
+  assert.equal(read["about.img-1"], "https://images.example.test/a.jpg");
+  // a photo key must be an https URL; keys must be well formed; empty value removes the override
+  await assert.rejects(() => invoke(adminContent, "/site-content", "patch", { changes: { "about.img-2": "javascript:alert(1)" } }));
+  await assert.rejects(() => invoke(adminContent, "/site-content", "patch", { changes: { "Bad Key!": "x" } }));
+  await assert.rejects(() => invoke(adminContent, "/site-content", "patch", { changes: { "a.b": "x".repeat(4001) } }));
+  await invoke(adminContent, "/site-content", "patch", { changes: { "about.hero": "" } });
+  assert.equal((await invoke(publicContent, "/site-content", "get", undefined)).data.content["about.hero"], undefined);
+});

@@ -402,4 +402,6 @@ router.patch("/products/:id", requireOrigin, (req, res) => {
   res.json({ ok: true, productId: id });
 });
 router.use(require("./reviews").adminReviews, require("./customer-data").adminRequests);
+router.use(require("./site-content").adminContent);   // editable page content
+
 module.exports = router;

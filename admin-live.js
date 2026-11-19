@@ -592,6 +592,54 @@
   setInterval(tick, POLL_MS);
   tick();   // baseline for the "new order/message" toasts
 
+
+  /* ---- Page Content: edit the text and photos of the public pages ---- */
+  const CONTENT_PAGES = [["Home.html", "Home"], ["about.html", "About"], ["collections.html", "Collections"], ["store.html", "Store"], ["contact.html", "Contact"]];
+  addView("live-content", "Page Content", `<path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/>`, async function load(){
+    const body = shell("live-content", "Page Content", `<select id="pc-page" class="adm-input">${CONTENT_PAGES.map(p => `<option value="${E(p[0])}">${E(p[1])} page</option>`).join("")}</select>`);
+    const pick = document.getElementById("pc-page");
+    pick.value = load.page || "about.html";
+    pick.addEventListener("change", () => { load.page = pick.value; load(); });
+    let html, current;
+    try {
+      const [pageRes, contentRes] = await Promise.all([fetch(pick.value, { cache: "no-store" }), api("GET", "/api/site-content").catch(() => null)]);
+      html = await pageRes.text();
+      current = (contentRes && contentRes.data && contentRes.data.content) || {};
+    } catch (e) { body.textContent = "Couldn't load the page."; return; }
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const texts = [...doc.querySelectorAll("[data-cms]")].map(el => ({ key: el.getAttribute("data-cms"), tag: el.tagName.toLowerCase(), def: el.textContent.replace(/\s+/g, " ").trim() }));
+    const imgs = [...doc.querySelectorAll("[data-cms-img]")].map(el => ({ key: el.getAttribute("data-cms-img"), def: el.getAttribute("src") || "" }));
+    const TAG = { h1: "Main heading", h2: "Heading", h3: "Sub-heading", p: "Paragraph / label" };
+    body.innerHTML = `
+      <p class="text-xs mb-4">Change any text or photo below and press Save — the page updates for every visitor within seconds. Clear a box (or use Reset) to go back to the page's original text. Text only, no formatting.</p>
+      ${imgs.length ? `<p class="field-label mb-2">Photos (paste a https:// link)</p>${imgs.map(i => `
+        <div class="mb-4 flex gap-3 items-start" data-key="${E(i.key)}" data-def="${E(i.def)}" data-kind="img">
+          <img src="${E(current[i.key] || i.def)}" alt="" style="width:92px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--alt-border);">
+          <div style="flex:1;min-width:0;"><input class="adm-input" style="width:100%;" data-f="v" value="${E(current[i.key] || "")}" placeholder="Original photo is used when this is empty">
+          <p class="text-[11px] mt-1 text-[var(--alt-muted)] font-mono">${E(i.key)}${current[i.key] ? " · edited" : ""}</p></div></div>`).join("")}` : ""}
+      <p class="field-label mb-2 mt-4">Text</p>
+      ${texts.map(t => `
+        <div class="mb-4" data-key="${E(t.key)}" data-def="${E(t.def)}" data-kind="text">
+          <div class="flex items-center justify-between"><span class="text-[11px] text-[var(--alt-muted)] font-mono">${E(TAG[t.tag] || t.tag)} · ${E(t.key)}${current[t.key] ? " · edited" : ""}</span>
+          <button type="button" class="text-xs underline" data-reset>Reset</button></div>
+          <textarea class="adm-input mt-1" data-f="v" rows="${t.def.length > 140 ? 4 : t.def.length > 60 ? 2 : 1}" style="width:100%;">${E(current[t.key] || t.def)}</textarea>
+        </div>`).join("")}
+      <button id="pc-save" class="adm-btn adm-btn-primary">Save changes</button>`;
+    body.querySelectorAll("[data-reset]").forEach(b => b.addEventListener("click", () => { const row = b.closest("[data-key]"); row.querySelector("[data-f]").value = row.dataset.def; }));
+    document.getElementById("pc-save").addEventListener("click", () => {
+      const changes = {};
+      body.querySelectorAll("[data-key]").forEach(row => {
+        const key = row.dataset.key, val = row.querySelector("[data-f]").value.trim(), def = row.dataset.def;
+        const had = Object.prototype.hasOwnProperty.call(current, key);
+        if (row.dataset.kind === "img"){ if (val !== (current[key] || "")) changes[key] = val || null; }
+        else if (val === def || val === ""){ if (had) changes[key] = null; }
+        else if (val !== current[key]) changes[key] = val;
+      });
+      if (!Object.keys(changes).length){ adminToast("Nothing changed."); return; }
+      mutate("PATCH", "/api/admin/site-content", { changes }, "Saved — live on the site.", load);
+    });
+  });
+
   /* Land on live orders after sign-in, and repaint the sidebar with the new group
      (admin.js may already have drawn it before this file ran). */
   if (document.getElementById("admin-shell-root") && document.getElementById("admin-shell-root").style.display === "block"){

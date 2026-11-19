@@ -449,6 +449,7 @@
 </style>
 <link rel="stylesheet" href="tailwind.css">
 <link rel="stylesheet" href="header-transparent.css">
+<link rel="stylesheet" href="polish.css">
 </head>
 
 <body>
@@ -532,13 +533,13 @@
        ============================================================ -->
   <section id="store-hero" class="pt-40 pb-16 md:pt-48 md:pb-20 px-6 md:px-10">
     <div class="max-w-3xl mx-auto text-center">
-      <p data-enter class="font-mono text-xs tracking-[0.22em] text-[var(--alt-muted)] uppercase mb-5">
+      <p data-cms="store.003-store" data-enter class="font-mono text-xs tracking-[0.22em] text-[var(--alt-muted)] uppercase mb-5">
         003 — Store
       </p>
-      <h1 data-enter class="font-display text-4xl md:text-6xl font-medium tracking-tight leading-[1.05]" style="transition-delay:0.08s;">
+      <h1 data-cms="store.our-collection" data-enter class="font-display text-4xl md:text-6xl font-medium tracking-tight leading-[1.05]" style="transition-delay:0.08s;">
         Our Collection
       </h1>
-      <p data-enter class="mt-6 text-base md:text-lg text-[var(--alt-muted)] leading-relaxed max-w-xl mx-auto" style="transition-delay:0.16s;">
+      <p data-cms="store.every-piece-here-is-chosen" data-enter class="mt-6 text-base md:text-lg text-[var(--alt-muted)] leading-relaxed max-w-xl mx-auto" style="transition-delay:0.16s;">
         Every piece here is chosen the same way — for material, proportion,
         and the quiet way it fits into daily life. Nothing is added just to fill a shelf.
       </p>
@@ -660,19 +661,19 @@
 
           <!-- Colors -->
           <div class="mt-6">
-            <p class="font-mono text-[11px] tracking-widest uppercase text-[var(--alt-muted)] mb-3">Color</p>
+            <p data-cms="store.color" class="font-mono text-[11px] tracking-widest uppercase text-[var(--alt-muted)] mb-3">Color</p>
             <div id="modal-colors" class="flex items-center gap-3"></div>
           </div>
 
           <!-- Sizes -->
           <div id="modal-size-wrap" class="mt-6">
-            <p class="font-mono text-[11px] tracking-widest uppercase text-[var(--alt-muted)] mb-3">Size</p>
+            <p data-cms="store.size" class="font-mono text-[11px] tracking-widest uppercase text-[var(--alt-muted)] mb-3">Size</p>
             <div id="modal-sizes" class="flex items-center gap-2"></div>
           </div>
 
           <!-- Quantity -->
           <div class="mt-6">
-            <p class="font-mono text-[11px] tracking-widest uppercase text-[var(--alt-muted)] mb-3">Quantity</p>
+            <p data-cms="store.quantity" class="font-mono text-[11px] tracking-widest uppercase text-[var(--alt-muted)] mb-3">Quantity</p>
             <div class="flex items-center gap-4 border border-[var(--alt-border)] rounded-full w-fit px-2 py-1.5">
               <button id="qty-minus" class="w-7 h-7 flex items-center justify-center text-lg hover:opacity-60">–</button>
               <span id="qty-value" class="font-mono text-sm w-5 text-center">1</span>

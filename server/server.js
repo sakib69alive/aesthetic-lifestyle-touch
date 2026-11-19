@@ -67,7 +67,7 @@ app.use(express.urlencoded({ extended: false, limit: "16kb", parameterLimit: 40 
 app.use("/api/payment", paymentRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/customer", customerRoutes);
-app.use("/api", meRoutes, storeRoutes, reviews, customerData);
+app.use("/api", meRoutes, storeRoutes, reviews, customerData, require("./routes/site-content").publicContent);
 app.get("/api/health", (req, res) => {
   try {
     db.prepare("SELECT id FROM orders LIMIT 1").get();
