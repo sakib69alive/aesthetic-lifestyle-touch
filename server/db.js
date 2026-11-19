@@ -1,12 +1,4 @@
-/* ================================================================
-   DATABASE — SQLite via Node's built-in node:sqlite (Node 22+), so
-   there's no native module to compile on any machine this runs on.
-   One table: every payment attempt this server has ever initiated,
-   plus its confirmed outcome. The site's own order/cart/customer data
-   stays exactly where it already lives — this table only exists to
-   let the frontend ask "did this specific transaction actually get
-   confirmed by SSLCommerz?" without trusting a URL query string.
-   ================================================================ */
+/* Persistent store data. The database path must be private to the API. */
 const { DatabaseSync } = require("node:sqlite");
 const path = require("node:path");
 
@@ -22,6 +14,17 @@ db.exec(`
     payment_status TEXT NOT NULL DEFAULT 'unpaid',
     details TEXT NOT NULL,
     created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS order_items (
+    order_id TEXT NOT NULL REFERENCES orders(id),
+    line_number INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK(quantity > 0),
+    color TEXT NOT NULL,
+    size TEXT NOT NULL,
+    unit_minor INTEGER NOT NULL CHECK(unit_minor >= 0),
+    PRIMARY KEY(order_id, line_number)
   );
   CREATE TABLE IF NOT EXISTS tickets (
     id TEXT PRIMARY KEY,

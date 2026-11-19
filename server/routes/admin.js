@@ -1,29 +1,33 @@
 const express = require("express");
-const { scrypt, timingSafeEqual } = require("node:crypto");
+const { argon2, createHmac, timingSafeEqual } = require("node:crypto");
 const { promisify } = require("node:util");
 const { db } = require("../db");
-const { atomic, requireInput, field, email, token, hash } = require("../store");
+const { atomic, requireInput, field, email, token } = require("../store");
 
 const router = express.Router();
-const derive = promisify(scrypt);
+const derive = promisify(argon2);
 const cookie = "alt_admin";
 const sessionMs = 8 * 60 * 60 * 1000;
 const lockMs = 15 * 60 * 1000;
-const configuredEmail = process.env.ADMIN_EMAIL;
+const configuredEmail = process.env.ADMIN_EMAIL ? email(process.env.ADMIN_EMAIL) : null;
 const configuredHash = process.env.ADMIN_PASSWORD_HASH;
-const passwordFormat = /^[a-f0-9]{32}:[a-f0-9]{128}$/;
+const sessionSecret = process.env.SESSION_SECRET;
+const passwordFormat = /^argon2id:[a-f0-9]{32}:[a-f0-9]{64}$/;
+
+function sessionDigest(value){
+  return createHmac("sha256", sessionSecret).update(value).digest("hex");
+}
 
 if (configuredEmail || configuredHash){
-  if (!configuredEmail || !passwordFormat.test(configuredHash || "")) throw new Error("Invalid admin configuration.");
-  const address = email(configuredEmail);
+  if (!configuredEmail || !passwordFormat.test(configuredHash || "") || !/^[a-fA-F0-9]{64}$/.test(sessionSecret || "")) throw new Error("Invalid admin configuration.");
   atomic(() => {
-    const existing = db.prepare("SELECT id,password_hash FROM admin_users WHERE email = ?").get(address);
+    const existing = db.prepare("SELECT id,password_hash FROM admin_users WHERE email = ?").get(configuredEmail);
     if (existing?.password_hash === configuredHash) return;
     if (existing) {
       db.prepare("UPDATE admin_users SET password_hash = ? WHERE id = ?").run(configuredHash, existing.id);
       db.prepare("DELETE FROM admin_sessions WHERE user_id = ?").run(existing.id);
     } else {
-      db.prepare("INSERT INTO admin_users (email,password_hash) VALUES (?,?)").run(address, configuredHash);
+      db.prepare("INSERT INTO admin_users (email,password_hash) VALUES (?,?)").run(configuredEmail, configuredHash);
     }
   });
 }
@@ -31,7 +35,7 @@ if (configuredEmail || configuredHash){
 const cookieOptions = { httpOnly: true, secure: true, sameSite: "strict", path: "/api/admin" };
 function sessionHash(req){
   const match = req.get("cookie")?.match(/(?:^|;\s*)alt_admin=([\w-]{43})(?:;|$)/);
-  return match ? hash(match[1]) : null;
+  return match && configuredEmail ? sessionDigest(match[1]) : null;
 }
 
 function requireOrigin(req, res, next){
@@ -41,13 +45,17 @@ function requireOrigin(req, res, next){
 
 router.post("/login", requireOrigin, async (req, res, next) => {
   try {
+    if (!configuredEmail) return res.sendStatus(503);
     const address = email(req.body?.email);
     field(req.body?.password, 256, "password");
     const current = db.prepare("SELECT * FROM admin_lockouts WHERE email = ?").get(address);
     if (current?.failures >= 5 && current.expires_at > Date.now()) return res.sendStatus(429);
-    const user = db.prepare("SELECT * FROM admin_users WHERE email = ?").get(address);
-    const [salt, expected] = user?.password_hash?.split(":") || ["0".repeat(32), "0".repeat(128)];
-    const actual = await derive(req.body.password, Buffer.from(salt, "hex"), 64);
+    const user = address === configuredEmail ? db.prepare("SELECT * FROM admin_users WHERE email = ?").get(address) : null;
+    const [, salt, expected] = user?.password_hash?.split(":") || ["argon2id", "0".repeat(32), "0".repeat(64)];
+    const actual = await derive("argon2id", {
+      message: Buffer.from(req.body.password), nonce: Buffer.from(salt, "hex"),
+      parallelism: 1, tagLength: 32, memory: 19456, passes: 2,
+    });
     const matches = timingSafeEqual(actual, Buffer.from(expected, "hex"));
     if (!user || !matches) {
       const now = Date.now();
@@ -63,7 +71,7 @@ router.post("/login", requireOrigin, async (req, res, next) => {
     atomic(() => {
       db.prepare("DELETE FROM admin_lockouts WHERE email = ?").run(address);
       db.prepare("DELETE FROM admin_sessions WHERE expires_at <= ? OR token_hash = ?").run(Date.now(), sessionHash(req));
-      db.prepare("INSERT INTO admin_sessions VALUES (?,?,?)").run(hash(raw), user.id, Date.now() + sessionMs);
+      db.prepare("INSERT INTO admin_sessions VALUES (?,?,?)").run(sessionDigest(raw), user.id, Date.now() + sessionMs);
     });
     return res.cookie(cookie, raw, { ...cookieOptions, maxAge: sessionMs }).json({ ok: true });
   } catch (error) {
@@ -72,7 +80,7 @@ router.post("/login", requireOrigin, async (req, res, next) => {
 });
 
 router.use((req, res, next) => {
-  const session = db.prepare("SELECT user_id FROM admin_sessions WHERE token_hash = ? AND expires_at > ?").get(sessionHash(req), Date.now());
+  const session = db.prepare("SELECT user_id FROM admin_sessions JOIN admin_users ON admin_users.id = user_id WHERE token_hash = ? AND expires_at > ? AND email = ?").get(sessionHash(req), Date.now(), configuredEmail);
   if (!session) return res.sendStatus(401);
   return next();
 });
@@ -121,7 +129,8 @@ router.patch("/orders/:id/status", requireOrigin, (req, res) => {
     requireInput(status !== "cancelled" || order.payment_status !== "paid", "Resolve the refund before cancellation.", 409);
     if (status === "cancelled"){
       const restock = db.prepare("UPDATE inventory SET stock = stock + ? WHERE product_id = ?");
-      for (const line of JSON.parse(order.details).items) restock.run(line.qty, line.productId);
+      const lines = db.prepare("SELECT product_id, quantity FROM order_items WHERE order_id = ?").all(order.id);
+      for (const line of lines) restock.run(line.quantity, line.product_id);
     }
     db.prepare("UPDATE orders SET status = ? WHERE id = ?").run(status, order.id);
   });

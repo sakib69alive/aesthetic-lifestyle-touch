@@ -48,7 +48,7 @@ app.post("/api/orders", createLimit);
 app.use("/api/contact", limit(5, 60000));
 app.use("/api/admin/login", limit(12, 15 * 60000));
 app.use("/api/payment/init", limit(15, 60000));
-app.use(express.json({ limit: "32kb" }));
+app.use(express.json({ limit: "50kb" }));
 app.use(express.urlencoded({ extended: false, limit: "16kb", parameterLimit: 40 }));
 
 app.use("/api/payment", paymentRoutes);

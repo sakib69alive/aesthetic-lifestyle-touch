@@ -40,6 +40,7 @@ router.post("/init", async (req, res) => {
       const row = db.prepare("SELECT * FROM orders WHERE id = ? AND payment_method = 'online' AND status = 'pending' AND payment_status = 'unpaid'").get(orderId);
       if (!row) return null;
       if (db.prepare("SELECT 1 FROM order_payments WHERE order_id = ?").get(orderId)) return null;
+      if (!Number.isSafeInteger(row.total_minor) || row.total_minor <= 0) throw new Error("Invalid stored total.");
       const customer = JSON.parse(row.details).customer;
       insertTransaction({ orderId, tranId, amount: row.total_minor / 100, customerName: customer.name, customerEmail: customer.email, customerPhone: customer.phone, purpose: "order" });
       db.prepare("INSERT INTO order_payments VALUES (?,?)").run(orderId, tranId);
@@ -120,7 +121,7 @@ async function handleGatewayCallback(req, res, outcome){
       const expected = Number(transaction.amount);
       const amountMatches = /^\d+(?:\.\d{1,2})?$/.test(amount) && Number(amount) === expected;
       const verified = ["VALID", "VALIDATED"].includes(validation.status) &&
-        validation.tran_id === tranId && validation.currency === transaction.currency && amountMatches;
+        validation.tran_id === tranId && validation.currency === "BDT" && transaction.currency === "BDT" && amountMatches;
       if (!verified) return res.sendStatus(422);
       const settled = atomic(() => {
         const bound = db.prepare("SELECT order_id FROM order_payments WHERE tran_id = ?").get(tranId);

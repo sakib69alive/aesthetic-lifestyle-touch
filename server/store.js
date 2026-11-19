@@ -39,6 +39,19 @@ function atomic(work){
   }
 }
 
+const insertLine = db.prepare("INSERT INTO order_items VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+function saveOrderLines(orderId, lines){
+  lines.forEach((line, index) => {
+    insertLine.run(orderId, index + 1, line.productId, line.name, line.qty, line.color, line.size, line.unitMinor);
+  });
+}
+
+// Backfill orders created before individual order items were stored.
+atomic(() => {
+  const legacy = db.prepare("SELECT id, details FROM orders WHERE NOT EXISTS (SELECT 1 FROM order_items WHERE order_id = orders.id)").all();
+  for (const order of legacy) saveOrderLines(order.id, JSON.parse(order.details).items);
+});
+
 function requireInput(condition, message, status = 400){
   if (condition) return;
   throw Object.assign(new Error(message), { status });
@@ -111,6 +124,7 @@ function createOrder(body){
     const details = { customer: buyer, shippingAddress: address, deliveryMethod, couponCode: coupon, notes: orderNotes, items: lines, subtotal, discount, shipping, tax };
     db.prepare("INSERT INTO orders (id,status_token_hash,total_minor,payment_method,details,created_at) VALUES (?,?,?,?,?,?)")
       .run(id, hash(statusToken), total, payment, JSON.stringify(details), Date.now());
+    saveOrderLines(id, lines);
   });
   return { ok: true, orderId: id, total: total / 100, token: statusToken };
 }

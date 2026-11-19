@@ -1,21 +1,21 @@
 # Aesthetic Lifestyle Touch Store API
 
-Use Node.js 22.13 or newer. Run npm ci and npm start from server/. Copy .env.example to .env outside version control and set the storefront origin, public API URL, and persistent DATABASE_PATH. Serve the API over HTTPS under the storefront origin or a same-site HTTPS subdomain. If using a reverse proxy, configure TRUST_PROXY=1 only when the API receives traffic exclusively through a trusted single-hop proxy that overwrites forwarded headers.
+Use Node.js 24.7 or newer. Run npm ci and npm start from server/. Copy .env.example to .env outside version control and set the storefront origin, public API URL, and persistent DATABASE_PATH. Serve the API over HTTPS under the storefront origin or a same-site HTTPS subdomain. If using a reverse proxy, configure TRUST_PROXY=1 only when the API receives traffic exclusively through a trusted single-hop proxy that overwrites forwarded headers.
 
 ## Admin setup
 
-Set ADMIN_EMAIL and ADMIN_PASSWORD_HASH. The hash format is a 16-byte random salt in hex, a colon, then a 64-byte Node scrypt digest in hex. To provision from PowerShell without putting a password in shell history, run the following from server/ and copy only the printed hash to the server's environment configuration.
+Set ADMIN_EMAIL, ADMIN_PASSWORD_HASH and SESSION_SECRET. Use the hash format argon2id:<32 hex salt>:<64 hex tag>. Generate SESSION_SECRET independently from 32 cryptographically random bytes encoded in hex. Rotating it invalidates existing sessions. To provision from PowerShell without putting a password in shell history, run the following from server/ and copy only the printed hash to the server's environment configuration.
 
 ```powershell
 $altAdminSecret = Read-Host "New admin password" -MaskInput
 try {
-  $altAdminSecret | node -e 'const c=require("node:crypto");const password=require("node:fs").readFileSync(0,"utf8").replace(/\r?\n$/,"");if(password.length<16||password.length>256)throw Error("Use 16 to 256 characters");const salt=c.randomBytes(16);console.log(salt.toString("hex")+":"+c.scryptSync(password,salt,64).toString("hex"));'
+  $altAdminSecret | node -e 'const c=require("node:crypto");const password=require("node:fs").readFileSync(0,"utf8").replace(/\r?\n$/,"");if(password.length<16||password.length>256)throw Error("Use 16 to 256 characters");const salt=c.randomBytes(16);const tag=c.argon2Sync("argon2id",{message:Buffer.from(password),nonce:salt,parallelism:1,tagLength:32,memory:19456,passes:2});console.log("argon2id:"+salt.toString("hex")+":"+tag.toString("hex"));'
 } finally {
   Remove-Variable altAdminSecret
 }
 ```
 
-A changed hash for the same email revokes that account's active sessions at startup. Changing the configured email adds a different admin record. Revoke the previous account and its sessions in the database during an email rotation.
+A changed hash for the same email revokes that account's active sessions at startup. The configured email is the only admin account eligible for login or session use.
 
 ## Checkout integration
 
@@ -27,4 +27,4 @@ A changed hash for the same email revokes that account's active sessions at star
 
 The initial products are the storefront's demo catalog. Replace demo pricing and stock before taking real orders. Existing inventory counts are preserved on restart. Checkout currently supports WELCOME10, the existing 8% checkout tax rule, and standard/express delivery. Confirm the store's pricing rules before launch.
 
-Use SSLCommerz sandbox and a publicly reachable HTTPS callback URL for the gateway integration test. Keep SSLCOMMERZ_IS_LIVE=false until the storefront, owner device, and gateway pass the launch checks.
+Set SSLCOMMERZ_STORE_ID and SSLCOMMERZ_STORE_PASSWD from the merchant console. Use SSLCommerz sandbox and a publicly reachable HTTPS callback URL for the gateway integration test. Keep SSLCOMMERZ_IS_LIVE=false until the storefront, owner device, and gateway pass the launch checks.
