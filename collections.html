@@ -66,10 +66,6 @@
     background: rgba(10,9,7,0.55);
     border-bottom: 1px solid rgba(255,255,255,0.08);
   }
-  :root[data-theme="dark"] #co-subnav{
-    background: rgba(10,9,7,0.85);
-    border-bottom: 1px solid rgba(255,255,255,0.08);
-  }
   :root[data-theme="dark"] img{ filter: brightness(0.92); }
   /* Plain 100vh (Tailwind's h-screen) is measured against the mobile
      browser's largest possible viewport (address bar hidden) — while
@@ -114,22 +110,21 @@
   .btn-primary:hover::after{ opacity:1; }
   .btn-primary:hover{ box-shadow: 0 16px 40px -10px rgba(10,10,10,0.45); }
 
-  /* ================= STICKY COLLECTION NAV ================= */
-  #co-subnav{ position: sticky; top: 64px; z-index: 30; background: rgba(255,255,255,0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--alt-border); }
-  .co-pill{ flex-shrink:0; padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight:500; background: var(--alt-surface); color: var(--alt-black); transition: background-color .25s ease, color .25s ease, transform .2s ease; }
-  .co-pill:hover{ background: var(--alt-border); }
-  .co-pill.active{ background: var(--alt-black); color: var(--alt-white); }
-  .co-pill.disabled{ opacity: 0.45; cursor: not-allowed; }
+  #co-featured{ padding-top: clamp(36px, 4vw, 56px); }
+  #co-featured, .co-section{ scroll-margin-top: calc(var(--m-header-h, 80px) + 12px); }
 
   /* ================= FEATURED COLLECTION CARDS ================= */
   .co-card{ position: relative; border-radius: 22px; overflow: hidden; aspect-ratio: 4/5; background: var(--alt-surface); cursor: pointer; transition: transform .45s cubic-bezier(0.16,1,0.3,1), box-shadow .45s ease; }
-  .co-card:hover{ transform: translateY(-6px); box-shadow: 0 30px 60px -26px rgba(10,10,10,0.28); }
+  a.co-card:focus-visible{ outline: 2px solid var(--alt-black); outline-offset: 3px; }
+  a.co-card:hover{ transform: translateY(-6px); box-shadow: 0 30px 60px -26px rgba(10,10,10,0.28); }
   .co-card.co-soon{ cursor: default; }
   .co-card img{ width:100%; height:100%; object-fit:cover; transition: transform .7s cubic-bezier(0.16,1,0.3,1); }
-  .co-card:hover img{ transform: scale(1.08); }
+  a.co-card:hover img{ transform: scale(1.08); }
   .co-card .co-overlay{ position:absolute; inset:0; background: linear-gradient(180deg, rgba(10,10,10,0) 35%, rgba(10,10,10,0.68) 100%); }
   .co-card .co-foot{ position:absolute; left:0; right:0; bottom:0; padding: 1.3rem; color:#fff; }
   .co-card .co-soon-fill{ position:absolute; inset:0; background: linear-gradient(155deg, var(--alt-surface), var(--alt-border)); display:flex; align-items:center; justify-content:center; }
+  .co-card.co-soon .co-foot{ color: var(--alt-black); }
+  .co-card-arrow{ position:absolute; top:12px; right:12px; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--alt-white); color:var(--alt-black); }
 
   /* ================= EDITORIAL STORY ================= */
   .co-story-img{ border-radius: 24px; overflow:hidden; aspect-ratio: 4/3; background: var(--alt-surface); }
@@ -185,7 +180,7 @@
   .co-news-input:focus{ border-color: var(--alt-black); }
 
   @media (prefers-reduced-motion: reduce){
-    [data-enter], [data-reveal], #co-root, .co-card, .co-card img, .p-card, .p-stage img, .co-pill{ transition:none !important; animation:none !important; }
+    [data-enter], [data-reveal], #co-root, .co-card, .co-card img, .p-card, .p-stage img{ transition:none !important; animation:none !important; }
     [data-enter], [data-reveal]{ opacity:1 !important; transform:none !important; }
     #co-root{ opacity:1 !important; transform:none !important; filter:none !important; }
   }
@@ -204,20 +199,6 @@
     #co-hero h1 + p + div{ margin-top: 20px; }
     #co-hero h1 + p + div a{ display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; padding: 0; }
 
-    /* ---- sticky jump-chip row: under the 56px header, solid (no live blur) ---- */
-    #co-subnav{
-      top: var(--m-header-h, 64px);
-      background: var(--alt-white); -webkit-backdrop-filter: none; backdrop-filter: none;
-    }
-    #co-subnav > div{ padding: 8px 0; }
-    #co-pill-row{
-      padding: 0 28px 0 var(--m-gutter); scroll-padding-inline: var(--m-gutter);
-      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-    }
-    .co-pill{ height: 44px; padding: 0 18px; font-size: 14px; display: inline-flex; align-items: center; }
-    select.co-pill{ font-size: var(--m-fs-input); padding-right: 14px; }
-
     /* ---- section headings ---- */
     #co-root p.font-mono[class*="tracking-[0.22em]"]{
       font-size: var(--m-fs-eyebrow); letter-spacing: var(--m-ls-eyebrow); margin-bottom: 10px;
@@ -226,16 +207,18 @@
     #co-root h2.mb-10{ margin-bottom: 24px; }
 
     /* ---- horizontal snap rails ---- */
-    #co-cards-grid, #co-root .co-section > .grid, #co-root #co-recs-wrap .grid,
+    #co-root .co-section > .grid, #co-root #co-recs-wrap .grid,
     #co-root section:has(.co-insp-img) > .grid{
       display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
       margin-inline: calc(-1 * var(--m-gutter)); padding-inline: var(--m-gutter);
       scroll-padding-inline: var(--m-gutter); padding-bottom: 4px;
       scrollbar-width: none; -ms-overflow-style: none;
     }
-    #co-cards-grid::-webkit-scrollbar, #co-root .co-section > .grid::-webkit-scrollbar,
+    #co-root .co-section > .grid::-webkit-scrollbar,
     #co-root #co-recs-wrap .grid::-webkit-scrollbar, #co-root section:has(.co-insp-img) > .grid::-webkit-scrollbar{ display: none; }
-    #co-cards-grid > .co-card{ flex: 0 0 46%; scroll-snap-align: start; border-radius: var(--m-radius-card); }
+    #co-cards-grid{ gap: 12px; }
+    #co-cards-grid > .co-card{ border-radius: var(--m-radius-card); }
+    #co-cards-grid .co-foot{ padding: 12px; }
     #co-root .co-section > .grid > .p-card, #co-root #co-recs-wrap .grid > .p-card{
       flex: 0 0 58%; scroll-snap-align: start;
     }
@@ -298,11 +281,6 @@
     #co-newsletter-form{ flex-direction: row; gap: 8px; }
     #co-newsletter-form .co-news-input{ min-width: 0; height: 48px; padding: 0 18px; }
     #co-newsletter-submit{ height: 48px; padding: 0 20px; }
-
-    /* ---- shop all: filter row, 2-col grid ---- */
-    #co-filter-bar{ margin-inline: calc(-1 * var(--m-gutter)); padding-inline: var(--m-gutter); scroll-padding-inline: var(--m-gutter); margin-bottom: 20px; }
-    #co-all-grid{ grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 12px; }
-    #co-all-grid .skel-card.hidden{ display: none; }
   }
 </style>
 <link rel="stylesheet" href="tailwind.css">
@@ -403,18 +381,9 @@
   </section>
 
   <!-- ============================================================
-       STICKY COLLECTION NAV
-       ============================================================ -->
-  <nav id="co-subnav">
-    <div class="max-w-7xl mx-auto px-6 md:px-10 py-4">
-      <div id="co-pill-row" class="flex items-center gap-2 overflow-x-auto no-scrollbar"></div>
-    </div>
-  </nav>
-
-  <!-- ============================================================
        FEATURED COLLECTIONS
        ============================================================ -->
-  <section id="co-featured" class="px-6 md:px-10 py-16 md:py-20 max-w-7xl mx-auto">
+  <section id="co-featured" class="px-6 md:px-10 pb-16 md:pb-20 max-w-7xl mx-auto">
     <p data-cms="collections.featured-collections" class="font-mono text-xs tracking-[0.22em] text-[var(--alt-muted)] uppercase mb-4" data-reveal>Featured Collections</p>
     <h2 data-cms="collections.every-way-weve-organized-the" class="font-display text-2xl md:text-4xl font-medium tracking-tight max-w-xl mb-10" data-reveal style="transition-delay:0.06s;">Every way we've organized the same careful edit.</h2>
     <div id="co-cards-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4"></div>
@@ -535,27 +504,6 @@
   </section>
 
   <!-- ============================================================
-       SHOP ALL — filters
-       ============================================================ -->
-  <section class="px-6 md:px-10 py-16 md:py-24 max-w-7xl mx-auto">
-    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8">
-      <div>
-        <p data-cms="collections.shop-all-collections" class="font-mono text-xs tracking-[0.22em] text-[var(--alt-muted)] uppercase mb-4" data-reveal>Shop All Collections</p>
-        <h2 data-cms="collections.every-piece-one-filterable-grid" class="font-display text-2xl md:text-4xl font-medium tracking-tight" data-reveal style="transition-delay:0.06s;">Every piece, one filterable grid.</h2>
-      </div>
-    </div>
-    <div id="co-filter-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar mb-8"></div>
-    <div id="co-all-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-      <!-- Skeleton seed — renderCoAllGrid() replaces this via innerHTML. -->
-      <div class="skel-card" aria-hidden="true"><div class="skeleton" style="aspect-ratio:1/1;border-radius:18px;"></div><div class="skeleton" style="height:14px;width:70%;border-radius:6px;margin-top:16px;"></div><div class="skeleton" style="height:11px;width:40%;border-radius:6px;"></div></div>
-      <div class="skel-card hidden sm:block" aria-hidden="true"><div class="skeleton" style="aspect-ratio:1/1;border-radius:18px;"></div><div class="skeleton" style="height:14px;width:70%;border-radius:6px;margin-top:16px;"></div><div class="skeleton" style="height:11px;width:40%;border-radius:6px;"></div></div>
-      <div class="skel-card hidden lg:block" aria-hidden="true"><div class="skeleton" style="aspect-ratio:1/1;border-radius:18px;"></div><div class="skeleton" style="height:14px;width:70%;border-radius:6px;margin-top:16px;"></div><div class="skeleton" style="height:11px;width:40%;border-radius:6px;"></div></div>
-      <div class="skel-card hidden lg:block" aria-hidden="true"><div class="skeleton" style="aspect-ratio:1/1;border-radius:18px;"></div><div class="skeleton" style="height:14px;width:70%;border-radius:6px;margin-top:16px;"></div><div class="skeleton" style="height:11px;width:40%;border-radius:6px;"></div></div>
-    </div>
-    <p id="co-all-empty" class="text-sm text-[var(--alt-muted)] py-16 text-center" style="display:none;">No products match these filters.</p>
-  </section>
-
-  <!-- ============================================================
        CTA BAND
        ============================================================ -->
   <section class="px-6 md:px-10 py-16">
@@ -624,7 +572,7 @@ function coProductCardHTML(p){
   return `
     <article class="p-card group cursor-pointer relative" data-id="${p.id}">
       <div class="p-stage">
-        <img src="${thumb(p.img, 560)}" alt="${p.name}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';">
+        <img src="${thumb(p.img, 440)}" alt="${p.name}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';">
         ${p.salePrice ? `<span class="badge absolute top-3 left-3 z-10 uppercase bg-white/90 px-2.5 py-1 rounded-full">Sale</span>` : (p.badge ? `<span class="badge absolute top-3 left-3 z-10 uppercase bg-white/90 px-2.5 py-1 rounded-full">${p.badge}</span>` : "")}
         <button class="wishlist-mini ${isWished ? "active" : ""}" data-action="wishlist" aria-label="Add to wishlist">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.1 2 4 6 4c2 0 3.5 1 4.5 2.6C11.5 5 13 4 15 4c4 0 5.6 4.1 4 7.7C19.5 16.1 12 21 12 21z"/></svg>
@@ -730,7 +678,7 @@ function closeCoQuickView(){
 }
 
 /* ================================================================
-   RENDER: FEATURED COLLECTION CARDS + STICKY PILL NAV
+   RENDER: FEATURED COLLECTION CARDS
    ================================================================ */
 function renderCoCards(){
   document.getElementById("co-cards-grid").innerHTML = COLLECTION_DEFS.map((c, i) => {
@@ -740,7 +688,6 @@ function renderCoCards(){
           <div class="co-soon-fill">
             <span class="font-mono text-[10px] uppercase tracking-widest text-[var(--alt-muted)]">Coming Soon</span>
           </div>
-          <div class="co-overlay" style="position:absolute;inset:0;background:linear-gradient(180deg, rgba(10,10,10,0) 60%, rgba(10,10,10,0.35) 100%);"></div>
           <div class="co-foot"><span class="font-display text-sm font-medium">${c.label}</span></div>
         </div>
       `;
@@ -748,39 +695,17 @@ function renderCoCards(){
     const matches = getStorefrontProducts().filter(c.filter);
     const cover = matches[0];
     return `
-      <div class="co-card" data-target="${c.id}" data-reveal style="transition-delay:${i * 0.04}s;">
-        <img src="${cover ? thumb(cover.img, 700) : ""}" alt="${c.label}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';">
+      <a class="co-card" href="#${c.id}" data-reveal style="transition-delay:${i * 0.04}s;">
+        ${cover?.img ? `<img src="${thumb(cover.img, 480)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';">` : ""}
         <div class="co-overlay"></div>
+        <span class="co-card-arrow" aria-hidden="true">&#8599;</span>
         <div class="co-foot">
           <span class="font-display text-sm font-medium block">${c.label}</span>
           <span class="font-mono text-[10px] text-white/80">${matches.length} piece${matches.length === 1 ? "" : "s"}</span>
         </div>
-      </div>
+      </a>
     `;
   }).join("");
-
-  document.querySelectorAll("#co-cards-grid .co-card[data-target]").forEach(card => {
-    card.addEventListener("click", () => {
-      document.getElementById(card.dataset.target).scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  });
-  document.querySelectorAll("#co-cards-grid .co-soon").forEach(card => {
-    card.addEventListener("click", () => showCartToast("This collection is coming soon."));
-  });
-}
-
-function renderCoPillNav(){
-  document.getElementById("co-pill-row").innerHTML = COLLECTION_DEFS.map(c => `
-    <button class="co-pill ${c.comingSoon ? "disabled" : ""}" data-target="${c.id || ""}" ${c.comingSoon ? "disabled" : ""}>${c.label}</button>
-  `).join("");
-  document.querySelectorAll("#co-pill-row .co-pill:not(.disabled)").forEach(pill => {
-    pill.addEventListener("click", () => {
-      document.getElementById(pill.dataset.target).scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-  });
-  document.querySelectorAll("#co-pill-row .co-pill.disabled").forEach(pill => {
-    pill.addEventListener("click", () => showCartToast("This collection is coming soon."));
-  });
 }
 
 /* ================================================================
@@ -817,7 +742,7 @@ function renderShopTheLook(containerId, tag){
   const picks = getStorefrontProducts().filter(p => p.tags.includes(tag)).slice(0, 3);
   document.getElementById(containerId).innerHTML = picks.map(p => `
     <div class="co-look-chip" data-id="${p.id}">
-      <img src="${thumb(p.img, 560)}" alt="${p.name}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';">
+      <img src="${thumb(p.img, 440)}" alt="${p.name}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';">
       <span class="text-xs font-medium pr-1">${p.name}</span>
     </div>
   `).join("");
@@ -835,7 +760,7 @@ function renderCoLimited(){
   if (!candidate){ wrap.parentElement.style.display = "none"; return; }
   wrap.innerHTML = `
     <div class="p-stage" style="border-radius:20px;">
-      <img src="${thumb(candidate.img, 560)}" alt="${candidate.name}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';">
+      <img src="${thumb(candidate.img, 440)}" alt="${candidate.name}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';">
     </div>
     <div>
       <span class="badge inline-block uppercase bg-white/90 px-3 py-1.5 rounded-full mb-4">Limited Edition</span>
@@ -892,81 +817,6 @@ function renderCoRecommendations(){
 }
 
 /* ================================================================
-   SHOP ALL — filters (Category, Sort, Availability, Limited Edition, Discount)
-   ================================================================ */
-let coFilterState = { category: "all", sort: "newest", inStockOnly: false, limitedOnly: false, discountOnly: false };
-function renderCoFilterBar(){
-  const sortOptions = [
-    { v: "newest", l: "Newest" }, { v: "popular", l: "Most Popular" },
-    { v: "price-asc", l: "Price: Low to High" }, { v: "price-desc", l: "Price: High to Low" },
-  ];
-  document.getElementById("co-filter-bar").innerHTML = `
-    <select id="co-cat-filter" class="co-pill" style="border:none;">
-      ${CATEGORIES.map(c => `<option value="${c.slug}">${c.label}</option>`).join("")}
-    </select>
-    <select id="co-sort-filter" class="co-pill" style="border:none;">
-      ${sortOptions.map(s => `<option value="${s.v}">${s.l}</option>`).join("")}
-    </select>
-    <button class="co-pill" data-toggle="inStockOnly">In Stock</button>
-    <button class="co-pill" data-toggle="limitedOnly">Limited Edition</button>
-    <button class="co-pill" data-toggle="discountOnly">Discount</button>
-  `;
-  document.getElementById("co-cat-filter").addEventListener("change", (e) => { coFilterState.category = e.target.value; renderCoAllGrid(); });
-  document.getElementById("co-sort-filter").addEventListener("change", (e) => { coFilterState.sort = e.target.value; renderCoAllGrid(); });
-  document.querySelectorAll('#co-filter-bar [data-toggle]').forEach(btn => {
-    btn.addEventListener("click", () => {
-      const key = btn.dataset.toggle;
-      coFilterState[key] = !coFilterState[key];
-      btn.classList.toggle("active", coFilterState[key]);
-      renderCoAllGrid();
-    });
-  });
-}
-function renderCoAllGrid(){
-  let list = getStorefrontProducts().filter(p => coFilterState.category === "all" || p.tags.includes(coFilterState.category));
-  if (coFilterState.inStockOnly) list = list.filter(p => p.stock > 0);
-  if (coFilterState.limitedOnly) list = list.filter(p => p.stock > 0 && p.stock <= 5);
-  if (coFilterState.discountOnly) list = list.filter(p => !!p.salePrice);
-
-  switch (coFilterState.sort){
-    case "popular": list = list.slice().sort((a, b) => b.reviews - a.reviews); break;
-    case "price-asc": list = list.slice().sort((a, b) => (a.salePrice || a.price) - (b.salePrice || b.price)); break;
-    case "price-desc": list = list.slice().sort((a, b) => (b.salePrice || b.price) - (a.salePrice || a.price)); break;
-    default: list = list.slice().sort((a, b) => b.id - a.id); // newest
-  }
-
-  const grid = document.getElementById("co-all-grid");
-  const empty = document.getElementById("co-all-empty");
-  if (list.length === 0){ grid.innerHTML = ""; empty.style.display = "block"; if (coLoadMore) coLoadMore.update(0, 0); return; }
-  empty.style.display = "none";
-
-  /* phones: 12 at a time + "Showing 12 of N" / Load more (resets when the filters change) */
-  const mobile = window.matchMedia("(max-width: 767px)").matches;
-  const key = JSON.stringify(coFilterState);
-  if (key !== coLastKey){ coLastKey = key; coShown = CO_PAGE; }
-  coAllList = list;
-  const shownList = mobile ? list.slice(0, coShown) : list;
-  grid.innerHTML = shownList.map(coProductCardHTML).join("");
-  wireCoProductCards(grid);
-  if (window.MobileUI){
-    if (!coLoadMore) coLoadMore = MobileUI.createLoadMore(grid, { onMore: coShowMore });
-    coLoadMore.update(shownList.length, list.length);
-  }
-}
-const CO_PAGE = 12;
-let coShown = CO_PAGE, coLastKey = "", coLoadMore = null, coAllList = [];
-function coShowMore(){
-  const grid = document.getElementById("co-all-grid");
-  const from = coShown;
-  coShown += CO_PAGE;
-  const holder = document.createElement("div");
-  holder.innerHTML = coAllList.slice(from, coShown).map(coProductCardHTML).join("");
-  wireCoProductCards(holder);
-  Array.from(holder.children).forEach(el => grid.appendChild(el));
-  coLoadMore.update(Math.min(coShown, coAllList.length), coAllList.length);
-}
-
-/* ================================================================
    NEWSLETTER (honest — local acknowledgment only, no real backend)
    ================================================================ */
 const NEWSLETTER_KEY = "alt_newsletter_subscribed_v1";
@@ -984,22 +834,6 @@ function initCoNewsletter(){
   });
 }
 
-/* ================================================================
-   SCROLL SPY for sticky pill nav
-   ================================================================ */
-const coSpyObserver = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting){
-      document.querySelectorAll("#co-pill-row .co-pill").forEach(p => p.classList.toggle("active", p.dataset.target === entry.target.id));
-      if (window.matchMedia("(max-width: 767px)").matches){
-        const row = document.getElementById("co-pill-row");
-        const act = row.querySelector(".co-pill.active");
-        if (act) row.scrollTo({ left: act.offsetLeft - (row.clientWidth - act.offsetWidth) / 2, behavior: "smooth" });
-      }
-    }
-  });
-}, { rootMargin: "-45% 0px -50% 0px" });
-
 const coRevealObserver = new IntersectionObserver((entries, obs) => {
   entries.forEach(entry => {
     if (entry.isIntersecting){ entry.target.classList.add("in"); obs.unobserve(entry.target); }
@@ -1011,18 +845,14 @@ const coRevealObserver = new IntersectionObserver((entries, obs) => {
    ================================================================ */
 buildCoQuickView();
 renderCoCards();
-renderCoPillNav();
 COLLECTION_DEFS.filter(c => !c.comingSoon).forEach(def => renderCoSection(def.id, def));
 renderShopTheLook("co-look-office", "desk-setup");
 renderShopTheLook("co-look-relax", "room-decor");
 renderCoLimited();
 renderCoCampaigns();
 renderCoRecommendations();
-renderCoFilterBar();
-renderCoAllGrid();
 initCoNewsletter();
 
-document.querySelectorAll(".co-section").forEach(sec => coSpyObserver.observe(sec));
 document.querySelectorAll("[data-reveal]").forEach(el => coRevealObserver.observe(el));
 
 window.addEventListener("load", () => {
