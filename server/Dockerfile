@@ -1,5 +1,5 @@
 FROM node:24-bookworm-slim
-ENV NODE_ENV=production
+ENV NODE_ENV=production DATABASE_PATH=/var/data/store.sqlite
 WORKDIR /app
 RUN install -d -m 0700 -o node -g node /var/data
 COPY package.json package-lock.json ./

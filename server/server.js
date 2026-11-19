@@ -15,7 +15,7 @@ app.disable("x-powered-by");
 app.set("query parser", "simple");
 if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 app.locals.siteOrigin = new URL(process.env.SITE_BASE_URL || "http://localhost:5500").origin;
-app.use(cors({ origin: app.locals.siteOrigin, credentials: true, methods: ["GET", "POST", "PATCH", "DELETE"] }));
+app.use(cors({ origin: (origin, done) => done(null, origin === app.locals.siteOrigin), credentials: true, methods: ["GET", "POST", "PATCH", "DELETE"] }));
 app.use((req, res, next) => {
   res.set({
     "Cache-Control": "no-store",
@@ -58,6 +58,7 @@ app.use("/api/contact", limit(5, 60000));
 app.post("/api/custom-requests", limit(5, 60000));
 app.use("/api/admin/login", limit(12, 15 * 60000));
 app.use("/api/payment/init", limit(15, 60000));
+app.post(["/api/payment/success", "/api/payment/fail", "/api/payment/cancel", "/api/payment/ipn"], limit(90, 60000));
 const customerAuthLimit = limit(12, 15 * 60000);
 app.post(["/api/customer/signup", "/api/customer/login", "/api/customer/password-reset", "/api/customer/password-reset/confirm"], customerAuthLimit);
 app.use(express.json({ limit: "50kb" }));

@@ -397,8 +397,8 @@ test("catalog serves the full generated shape, validates media and protects rati
   const edited = readProducts().find(item => item.id === 1);
   assert.equal(edited.brand, "Test brand");
   assert.deepEqual(edited.specs, { Material: "Steel" });
-  assert.equal(edited.rating, 0);
-  assert.equal(edited.reviews, 0);
+  assert.equal(edited.rating, seed[0].rating);
+  assert.equal(edited.reviews, seed[0].reviews);
 });
 
 async function testCustomer(email){
@@ -423,7 +423,8 @@ test("delivered purchases earn one review, moderation controls counts and votes 
   const publicList = async () => (await invoke(reviews, "/products/:id/reviews", "get", null, { id: "1" })).data.reviews;
   assert.deepEqual(await publicList(), []);
   await invoke(adminReviews, "/reviews/:id", "patch", { status: "approved", pinned: true, reply: "Thank you" }, { id: reviewId });
-  assert.equal((await publicList())[0].author, "Fixture");
+  assert.equal((await publicList())[0].author, "Fixture B.");
+  assert.deepEqual({ ...(await invoke(reviews, "/products/:id/reviews", "get", null, { id: "1" })).data.summary }, { average: 4, count: 1 });
   assert.equal(readProducts()[0].rating, 4);
   assert.equal(readProducts()[0].reviews, 1);
   const vote = cookie => invoke(reviews, "/reviews/:id/helpful", "post", {}, { id: reviewId }, cookie);
@@ -431,10 +432,10 @@ test("delivered purchases earn one review, moderation controls counts and votes 
   assert.equal((await vote(buyer.cookie)).data.counted, false);
   assert.equal((await vote()).data.counted, true);
   assert.equal((await vote()).data.counted, false);
-  assert.equal((await publicList())[0].helpfulCount, 2);
+  assert.equal((await publicList())[0].helpful, 2);
   await invoke(adminReviews, "/reviews/:id", "patch", { status: "rejected" }, { id: reviewId });
   assert.deepEqual(await publicList(), []);
-  assert.equal(readProducts()[0].reviews, 0);
+  assert.equal(readProducts()[0].reviews, require("./products.json")[0].reviews);
 });
 
 test("address, ticket and custom request data are isolated by customer", async () => {
@@ -461,10 +462,31 @@ test("address, ticket and custom request data are isolated by customer", async (
   assert.equal((await tickets(other.cookie)).data.tickets.length, 0);
 
   const { requestId } = (await invoke(customerData, "/custom-requests", "post", {
-    description: "Find a test product", budget: "500 - 1000", urgency: "High",
+    productName: "Fixture", phone: "01700000000", description: "Find a test product", budget: "500 - 1000", urgency: "High",
   }, {}, owner.cookie)).data;
-  await invoke(adminRequests, "/custom-requests/:id", "patch", { status: "quotation-sent", quotation: 850 }, { id: requestId });
+  await invoke(adminRequests, "/custom-requests/:id", "patch", { status: "quoted", quotation: { amount: 850, notes: "Test" } }, { id: requestId });
   const requests = cookie => invoke(customerData, "/me/custom-requests", "get", null, {}, cookie);
-  assert.equal((await requests(owner.cookie)).data.requests[0].quotation, 850);
+  assert.equal((await requests(owner.cookie)).data.requests[0].quotation.amount, 850);
   assert.equal((await requests(other.cookie)).data.requests.length, 0);
+  const respond = cookie => invoke(customerData, "/me/custom-requests/:id/respond", "post", { accept: true }, { id: requestId }, cookie);
+  await assert.rejects(respond(other.cookie), { status: 409 });
+  assert.equal((await respond(owner.cookie)).data.status, "accepted");
+  await assert.rejects(respond(owner.cookie), { status: 409 });
+});
+
+test("all catalog seed fields match the storefront source", () => {
+  const source = require("node:fs").readFileSync(require.resolve("../products-data.js"), "utf8");
+  const end = source.indexOf("const CATEGORIES =");
+  assert.ok(end > 0);
+  const products = JSON.parse(require("node:vm").runInNewContext(source.slice(0, end) + "\nJSON.stringify(PRODUCTS)", {}, { timeout: 1000 }));
+  const expected = products.map(product => ({ sizes: [], salePrice: null, badge: null, ...product }));
+  assert.deepEqual(require("./products.json"), expected);
+});
+
+test("admin lockout rejects valid credentials until the lock expires", async () => {
+  const login = candidate => invoke(admin, "/login", "post", { email: process.env.ADMIN_EMAIL, password: candidate });
+  for (let i = 0; i < 5; i++) assert.equal((await login("incorrect fixture")).statusCode, 401);
+  assert.equal((await login(password)).statusCode, 429);
+  db.prepare("UPDATE admin_lockouts SET expires_at = 0 WHERE email = ?").run(process.env.ADMIN_EMAIL);
+  assert.equal((await login(password)).statusCode, 200);
 });
