@@ -1,70 +1,66 @@
-# Payment Server — Aesthetic Lifestyle Touch
+# Aesthetic Lifestyle Touch Store API
 
-This is the **only** part of the site that isn't a static file. Everything
-else (accounts, cart, orders, reviews, custom requests, admin) still runs
-entirely in the browser against `localStorage`, exactly as before. This
-server exists solely to talk to SSLCommerz with real credentials and
-confirm that a payment genuinely cleared — something a browser can never
-safely do on its own.
+Use Node.js 24.7 or newer. Run npm ci and npm start from server/. Copy .env.example to .env outside version control and set the storefront origin, public API URL, and persistent DATABASE_PATH. Both cookies are SameSite=Strict. Serve the storefront and API over HTTPS on the same registrable domain, for example shop.x.com and api.x.com. For split origins, use credentialed fetch calls and set SITE_BASE_URL to the actual storefront origin. Set TRUST_PROXY=1 only when the API is reachable exclusively through a trusted single-hop proxy that overwrites forwarded headers. Then per-IP rate limits use the client IP.
 
-## One-time setup (about 5 minutes)
+## Admin setup
 
-1. Install dependencies:
-   ```
-   cd server
-   npm install
-   ```
-2. Get free SSLCommerz **sandbox** credentials:
-   - Go to https://developer.sslcommerz.com/registration/
-   - Fill in your name, email, phone, and any domain (e.g. `localhost` is
-     fine for testing) — no business documents needed for the sandbox.
-   - Verify your email, then find **Store ID** and **Store Password** in
-     your sandbox merchant panel.
-3. Copy the env file and paste your credentials in:
-   ```
-   cp .env.example .env
-   ```
-   Then edit `.env` and set `SSLCOMMERZ_STORE_ID` / `SSLCOMMERZ_STORE_PASSWD`.
-4. Start the server:
-   ```
-   npm start
-   ```
-   You should see `Payment server running on http://localhost:4000` with
-   no warning about missing credentials.
+Set ADMIN_EMAIL, ADMIN_PASSWORD_HASH and SESSION_SECRET. Use the hash format argon2id:<32 hex salt>:<64 hex tag>. Generate SESSION_SECRET independently from 32 cryptographically random bytes encoded in hex. Rotating it invalidates existing sessions. To provision from PowerShell without putting a password in shell history, run the following from server/ and copy only the printed hash to the server's environment configuration.
 
-## Testing a real (sandbox) payment
+```powershell
+$altAdminSecret = Read-Host "New admin password" -MaskInput
+try {
+  $altAdminSecret | node -e 'const c=require("node:crypto");const password=require("node:fs").readFileSync(0,"utf8").replace(/\r?\n$/,"");if(password.length<16||password.length>256)throw Error("Use 16 to 256 characters");const salt=c.randomBytes(16);const tag=c.argon2Sync("argon2id",{message:Buffer.from(password),nonce:salt,parallelism:1,tagLength:32,memory:19456,passes:2});console.log("argon2id:"+salt.toString("hex")+":"+tag.toString("hex"));'
+} finally {
+  Remove-Variable altAdminSecret
+}
+```
 
-With the server running and the store's `checkout.html` open in a browser,
-add something to cart, check out, and pick **"Pay Online — Card / bKash /
-Nagad / Rocket"**. You'll be sent to SSLCommerz's real sandbox payment
-page, where their site provides test cards / mobile-banking simulators —
-no real money moves. Completing it there sends you back to
-`checkout.html`, which asks this server whether the payment actually
-confirmed before ever calling it a success.
+A changed hash for the same email revokes that account's active sessions at startup. The configured email is the only admin account eligible for login or session use.
 
-## Going live
+## Checkout integration
 
-Once you have a **live** SSLCommerz merchant account (a separate,
-real registration with your business documents):
+- POST /api/orders accepts product IDs, quantities, optional color and size, customer and address data, delivery method (standard or express), and payment method (cod or online). The response contains orderId, total in BDT and a random token. Keep the token private and store it by order ID.
+- GET /api/orders/:id/status?token=... returns status and paymentStatus. Avoid logging the status token. GET status can be polled after the browser returns to checkout with orderId.
+- POST /api/payment/init accepts orderId and returns gatewayUrl. It uses the stored order total. Start it only after order creation. An unsuccessful init or browser fail/cancel releases the current attempt. Retry uses the same order ID with a fresh gateway transaction. Unpaid online orders expire after 30 minutes and release inventory. Earlier attempts remain available for verification. The first verified payment can settle an active order. Verified duplicate or post-cancellation charges appear in the admin reconciliation queue for refund.
+- POST /api/contact saves a support ticket. The admin can retrieve it from GET /api/admin/tickets.
+- POST /api/admin/login accepts email and password. Use credentialed requests and the configured storefront origin. Admin order and ticket lists accept offset, and each page contains up to 100 results. PATCH /api/admin/orders/:id/status advances the order. POST /api/admin/logout clears the session.
 
-1. Set `SSLCOMMERZ_STORE_ID` / `SSLCOMMERZ_STORE_PASSWD` to your live values.
-2. Set `SSLCOMMERZ_IS_LIVE=true`.
-3. Deploy this `server/` folder somewhere it can run continuously
-   (Render, Railway, a VPS, etc.) and update `SERVER_BASE_URL` in `.env`
-   and `PAYMENT_SERVER_URL` near the top of `checkout.html`'s script to
-   point at that deployed URL instead of `localhost:4000`.
+The initial products are the storefront's demo catalog. Replace demo pricing and stock before taking real orders. Existing inventory counts are preserved on restart. Checkout seeds WELCOME10 and accepts active server-managed coupons. It retains the existing 8% checkout tax rule, and standard/express delivery. Confirm the store's pricing rules before launch.
 
-Nothing else changes — the whole integration (session init, redirect,
-server-to-server validation, IPN) is identical between sandbox and live.
+Set SSLCOMMERZ_STORE_ID and SSLCOMMERZ_STORE_PASSWD from the merchant console. Use SSLCommerz sandbox and a publicly reachable HTTPS callback URL for the gateway integration test. Keep SSLCOMMERZ_IS_LIVE=false until the storefront, owner device, and gateway pass the launch checks.
 
-## What this server does and doesn't do
+## Round 2 endpoints
 
-- **Does:** initiate a payment session, validate the result directly with
-  SSLCommerz's server (never trusting the browser redirect alone), and
-  expose one status endpoint the frontend polls after returning from the
-  gateway.
-- **Doesn't:** know anything about products, accounts, or order history —
-  that all still lives in the browser's `localStorage`, unchanged.
-- **Stores:** one local SQLite file (`payments.sqlite`, created
-  automatically) recording every payment attempt and its confirmed
-  outcome — nothing else.
+| Endpoint | Input and result |
+| --- | --- |
+| GET /api/products | Lists enabled products with inventories and prices from SQLite. |
+| GET and POST /api/admin/products | Includes disabled products. Create with name, price, stock and optional salePrice, colors, sizes and enabled. |
+| PATCH /api/admin/products/:id | Updates supplied catalog fields. A supplied stock is the new available count. |
+| GET and POST /api/admin/coupons | Lists or creates coupons with code, type, value, optional minPurchase, maxDiscount, expiry, usageLimit and customerId. Expiry is Unix milliseconds. Prices and amount caps are BDT. Percentage value is 0–100. |
+| PATCH /api/admin/coupons/:code | Disable with enabled set to false. |
+| GET /api/admin/payment-reconciliation | Lists verified extra or late payments that need reconciliation. |
+| POST /api/admin/payment-reconciliation/:tranId/refund | Records a completed external refund reference for the reconciled payment. |
+| POST /api/admin/orders/:id/refund | Records a completed external full refund reference for a paid order that was returned or has yet to ship. |
+| POST /api/customer/signup, /login, /logout | Signup takes name, email and password. Login takes email and password. Signup and login issue a cookie. |
+| POST /api/customer/password-reset and /password-reset/confirm | Request with email. Confirm with token and new password. Confirmation invalidates existing sessions. |
+| GET /api/me, /api/me/orders | Customer profile and orders owned by the current cookie. Pass credentials and place orders through the configured storefront origin to link them. Guest and old local orders remain separate. |
+| GET /api/me/loyalty, /api/me/scratch-cards, /api/me/returns | Customer points history, scratch cards and return history. |
+| POST /api/me/scratch-cards/:orderId/claim | Claims the card once after the return window, provided the order is still delivered and paid. |
+| POST /api/me/orders/:orderId/return | Request a full order return with reason within 14 days of paid delivery. |
+| GET /api/admin/returns, PATCH /api/admin/returns/:orderId | List requests or update a pending one to approved or rejected. Mark an approved order returned on receipt. |
+
+Mark an order delivered only after handover. For COD this records payment as collected in the same transaction. Refund endpoints record actions the merchant already performed with the gateway or another approved channel. Returned stock requires an explicit inventory update after inspection.
+
+Checkout takes optional points. Signed-in customers can redeem from 100 points at 1 BDT each without reducing the amount due to zero. Delivery awards a point for every 100 BDT paid and a scratch card. Cancellation or a recorded full refund reverses points and releases coupon usage for that order. Scratch card prizes use the storefront default pool. Unclaimed cards are ineligible while the return is pending or approved.
+
+## Transactional reset email
+
+Set RESET_EMAIL_WEBHOOK_URL to your trusted HTTPS mail service and RESET_EMAIL_WEBHOOK_SECRET to its bearer credential. The API POSTs a JSON object with to and resetUrl. Configure the webhook to send that link to the supplied recipient. The link goes to account.html with reset_token in the URL fragment. The storefront reads it, clears the fragment and submits the new password to the confirmation endpoint. Tokens expire after 20 minutes and are consumed once. Without a configured webhook the request endpoint returns 503.
+
+## Configurable checkout and wallet review
+
+- GET /api/checkout/settings returns enabled deliveryMethods, freeShippingThreshold and merchant walletNumbers. A blank wallet number means that method is unavailable. Render settings labels and contact details as text.
+- Admin GET/PATCH /api/admin/checkout/settings reads or updates checkout settings. Include deliveryMethods as the complete list when replacing it. Each method has id, label, eta, etaDays, priceDhaka, priceOutside and enabled. Set freeShippingThreshold to null to disable threshold-based free shipping. Wallet numbers can be patched independently.
+- Send deliveryMethod pickup without shippingAddress for free pickup. COD and online checkout still work, as do account points. Orders return subtotal, discount, shipping, tax, pointsDiscount and total in BDT.
+- For manual transfer, send paymentMethod bkash, nagad or rocket and walletTransactionId. Display the configured merchant wallet number before the transfer. The API does not collect PINs or OTPs. Storefront status is pending-verification until the merchant reviews the transfer.
+- The admin order list contains wallet.reference, wallet.recipient and wallet.status. Before approving, match the provider, reference, destination and received amount against merchant wallet records. PATCH /api/admin/orders/:id/wallet-payment with status verified and amount in BDT to confirm it, or status rejected to cancel and restore the reservation. A verified receipt cannot be reused.
