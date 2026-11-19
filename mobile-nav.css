@@ -131,68 +131,57 @@ button.mnav-quick-link{ background: none; border: none; cursor: pointer; font: i
 :root[data-theme="dark"] .mnav-tag{ color: rgba(255,255,255,0.3); }
 :root[data-theme="dark"] .mnav-tag span{ color: rgba(255,255,255,0.55); }
 
-/* ================= FLOATING BOTTOM NAV ================= */
-/* Dynamic-Island-style: pinned to a full-screen-height page like this
-   one, an always-on bar blocks whatever sits below the fold (footer
-   links, the last row of content) for the entire visit. It now shows
-   itself on scroll movement, then eases back down after 4s of no
-   further scrolling — same frosted "water crystal" glass either way,
-   just not permanently in the way. */
+/* ================= BOTTOM DOCK (phones) =================
+   An edge-to-edge dock instead of a floating pill: a hairline on top, six equal tabs,
+   micro labels in the site's mono face, and a short ink rule on the top edge marking
+   the current tab. It slides away while you scroll down and returns on the way up.
+   Colours come from the theme tokens, so light and dark need no special cases. */
 #mnav-bottombar{
-  position: fixed; left: 50%; bottom: calc(16px + var(--sab));
-  transform: translateX(-50%) translateY(0);
-  z-index: 80;
-  display: flex; align-items: center;
-  gap: 2px;
-  /* Same glass material as the header (.nav-glass): a light, slightly
-     grey-tinted translucency rather than a near-solid white block, and
-     ~10% less blur than the header's 16px. */
-  background: rgba(245,244,241,0.75);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(232,230,225,0.9);
-  border-radius: 999px;
-  box-shadow: 0 20px 50px -18px rgba(10,10,10,0.28);
-  padding: 6px;
-  max-width: calc(100vw - 24px);
-  opacity: 1;
-  transition: transform 0.5s cubic-bezier(0.16,1,0.3,1), opacity 0.4s ease;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 80;
+  display: grid; grid-template-columns: repeat(6, 1fr);
+  padding: 0 2px var(--sab);
+  background: var(--alt-white);
+  border-top: 1px solid var(--alt-border);
+  transition: transform 0.38s cubic-bezier(0.16,1,0.3,1);
 }
-#mnav-bottombar.mnav-bb-hidden{
-  transform: translateX(-50%) translateY(calc(100% + 24px + var(--sab)));
-  opacity: 0;
-  pointer-events: none;
-}
+#mnav-bottombar.mnav-bb-hidden{ transform: translateY(100%); }
 .mnav-bb-item{
   position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; width: 52px; min-height: 50px; border-radius: 999px;
-  color: var(--alt-muted);
-  transition: color 0.25s ease, background-color 0.25s ease, transform 0.15s ease;
+  gap: 6px; height: 58px; padding: 0;
+  background: none; border: 0; color: var(--alt-muted);
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s ease;
 }
-.mnav-bb-item:active{ transform: scale(0.9); }
-/* The bar itself is a fixed light-glass surface in both themes (by
-   design, like real frosted glass) — but this highlight used the
-   flipping --alt-surface/--alt-black pair, so in dark mode it flipped
-   to a dark chip sitting inside that same light bar instead of the
-   subtle light-on-light highlight it shows in light mode. Fixed tones
-   here keep the highlight consistent with the bar in either theme. */
-.mnav-bb-item.active{ color: #0A0A0A; background: rgba(10,10,10,0.08); }
+.mnav-bb-item::before{
+  content: ""; position: absolute; top: -1px; left: 50%;
+  width: 22px; height: 2px; margin-left: -11px;
+  background: var(--alt-black); border-radius: 0 0 2px 2px;
+  transform: scaleX(0); transform-origin: center;
+  transition: transform 0.28s cubic-bezier(0.16,1,0.3,1);
+}
+.mnav-bb-item.active{ color: var(--alt-black); }
+.mnav-bb-item.active::before{ transform: scaleX(1); }
 .mnav-bb-icon{ position: relative; display: flex; }
-.mnav-bb-label{ font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.02em; }
+.mnav-bb-icon svg{ width: 22px; height: 22px; stroke-width: 1.5; transition: transform 0.18s ease, stroke-width 0.2s ease; }
+.mnav-bb-item.active .mnav-bb-icon svg{ stroke-width: 1.9; }
+.mnav-bb-item:active .mnav-bb-icon svg{ transform: scale(0.86); }
+.mnav-bb-label{ font: 500 8.5px/1 'JetBrains Mono', monospace; letter-spacing: 0.09em; text-transform: uppercase; }
 .mnav-bb-badge{
-  position: absolute; top: -5px; right: -7px;
-  background: var(--alt-black); color: var(--alt-white);
-  font-family: 'JetBrains Mono', monospace; font-size: 9px;
-  width: 15px; height: 15px; border-radius: 999px;
-  display: flex; align-items: center; justify-content: center;
-  opacity: 0; transform: scale(0.5); transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  position: absolute; top: -6px; right: -10px;
+  min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 5px; background: var(--alt-black); color: var(--alt-white);
+  font: 500 9.5px/16px 'JetBrains Mono', monospace; text-align: center;
+  opacity: 0; transform: scale(0.6);
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
 }
 .mnav-bb-badge.show{ opacity: 1; transform: scale(1); }
 
 /* Keep page content and transient toasts clear of the floating bar / product mobile-bar */
 @media (max-width: 767px){
-  #toast, #cart-toast{ bottom: calc(96px + var(--sab)) !important; }
-  #scroll-to-top{ bottom: calc(96px + var(--sab)) !important; }
+  #toast, #cart-toast{ bottom: calc(76px + var(--sab)) !important; }
+  body:has(#mnav-bottombar){ padding-bottom: calc(58px + var(--sab)); }
+  #scroll-to-top{ bottom: calc(76px + var(--sab)) !important; }
 }
 @media (min-width: 768px){
   #mnav-bottombar{ display: none; }
@@ -229,16 +218,4 @@ button.mnav-quick-link{ background: none; border: none; cursor: pointer; font: i
   .mnav-trigger.open .mnav-bar:nth-child(1){ transform: translateY(3.8px) rotate(45deg); }
   .mnav-trigger.open .mnav-bar:nth-child(3){ transform: translateY(-3.8px) rotate(-45deg); }
 
-  .mnav-bb-item{ min-height: 54px; }
-  .mnav-bb-icon svg{ width: 22px; height: 22px; }
-  .mnav-bb-label{ font-size: 10px; }
-  /* mobile.css turns the bar dark in dark mode, so the old pinned #0A0A0A
-     active colour vanished there — follow the theme instead */
-  .mnav-bb-item.active{ background: none; color: var(--alt-black); }
-  .mnav-bb-item.active::after{
-    content: ""; position: absolute; bottom: 3px; left: 50%;
-    width: 5px; height: 5px; margin-left: -2.5px;
-    border-radius: 50%; background: var(--alt-beige);
-  }
-  .mnav-bb-badge{ font-size: 11px; width: 17px; height: 17px; top: -6px; right: -9px; }
 }

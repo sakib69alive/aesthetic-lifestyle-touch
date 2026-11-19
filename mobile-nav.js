@@ -138,7 +138,7 @@ function initMobileNav(){
           return `
             ${tagOpen} class="mnav-bb-item ${active}" ${it.action ? `data-action="${it.action}"` : ""} aria-label="${it.label}">
               <span class="mnav-bb-icon">
-                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">${it.icon}</svg>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${it.icon}</svg>
                 ${it.badge ? `<span id="${it.badge}" class="mnav-bb-badge">0</span>` : ""}
               </span>
               <span class="mnav-bb-label">${it.label}</span>
@@ -160,26 +160,24 @@ function initMobileNav(){
     wireBottomNavAutoHide();
   }
 
-  /* Dynamic-Island-style auto-hide: a bar pinned to the bottom of the
-     screen for the entire visit blocks whatever sits at the true
-     bottom of the page (footer links, last content row) — especially
-     bad on pages that are mostly scrolling. Show it on any scroll
-     movement, then ease it back down after 4s of no further scrolling.
-     Reduced-motion users get the bar permanently visible instead of a
-     motion-based show/hide they didn't ask for. */
+  /* The dock stays put, slides down while you scroll down the page and comes back as soon as you
+     scroll up (or reach the top). Reduced-motion users keep it permanently visible. */
   function wireBottomNavAutoHide(){
     const bar = document.getElementById("mnav-bottombar");
     if (!bar) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let hideTimer = null;
-    function reveal(){
-      bar.classList.remove("mnav-bb-hidden");
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => bar.classList.add("mnav-bb-hidden"), 2000);
-    }
-    window.addEventListener("scroll", reveal, { passive: true });
-    reveal();
+    let lastY = window.scrollY, ticking = false;
+    window.addEventListener("scroll", () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = Math.max(0, window.scrollY), dy = y - lastY;
+        if (y < 80) bar.classList.remove("mnav-bb-hidden");
+        else if (Math.abs(dy) > 8) bar.classList.toggle("mnav-bb-hidden", dy > 0);
+        if (Math.abs(dy) > 8) lastY = y;
+        ticking = false;
+      });
+    }, { passive: true });
   }
 
   /* ================================================================
