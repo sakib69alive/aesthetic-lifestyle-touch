@@ -23,7 +23,7 @@ const ADMIN_LOCK_OFF = false;
    straight to the admin panel (see AdminAuth.loginOwner). Only the SHA-256
    hash of the password is stored here, but note that this is a static site:
    everything in this file is public, so a short password can be guessed. */
-const ADMIN_OWNER_EMAIL = "sakib69alive@gmail.com";
+const ADMIN_OWNER_EMAIL = "owner@local.invalid";   // local-dev placeholder only; real admin sign-in is on the server
 const ADMIN_OWNER_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
 const ADMIN_OLD_SEED_EMAIL = "owner@aestheticlifestyletouch.com";
 
@@ -49,10 +49,10 @@ const AdminAuth = {
   /* Used by account.html's sign-in form: returns { handled:false } when the
      email isn't the owner's (the normal customer sign-in then runs). */
   async loginOwner(identifier, password){
+    // With a server configured the customer sign-in page knows nothing about the admin: the owner signs
+    // in only on admin.html. Nothing here may hint that an admin exists (no message, no link).
+    if (typeof ALT_API !== "undefined" && ALT_API.configured()) return { handled: false };
     if (String(identifier || "").trim().toLowerCase() !== ADMIN_OWNER_EMAIL) return { handled: false };
-    // With a server configured, the browser-only owner password is not used any more —
-    // the owner signs in on admin.html against the server.
-    if (typeof ALT_API !== "undefined" && ALT_API.configured()) return { handled: true, ok: false, error: "Owner sign-in is on the admin page (admin.html)." };
     await this.ensureSeeded();
     const res = await this.login(identifier, password);
     return Object.assign({ handled: true }, res);
