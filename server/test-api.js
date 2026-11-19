@@ -397,8 +397,8 @@ test("catalog serves the full generated shape, validates media and protects rati
   const edited = readProducts().find(item => item.id === 1);
   assert.equal(edited.brand, "Test brand");
   assert.deepEqual(edited.specs, { Material: "Steel" });
-  assert.equal(edited.rating, 0);
-  assert.equal(edited.reviews, 0);
+  assert.equal(edited.rating, seed[0].rating);
+  assert.equal(edited.reviews, seed[0].reviews);
 });
 
 async function testCustomer(email){
@@ -434,7 +434,7 @@ test("delivered purchases earn one review, moderation controls counts and votes 
   assert.equal((await publicList())[0].helpfulCount, 2);
   await invoke(adminReviews, "/reviews/:id", "patch", { status: "rejected" }, { id: reviewId });
   assert.deepEqual(await publicList(), []);
-  assert.equal(readProducts()[0].reviews, 0);
+  assert.equal(readProducts()[0].reviews, require("./products.json")[0].reviews);
 });
 
 test("address, ticket and custom request data are isolated by customer", async () => {

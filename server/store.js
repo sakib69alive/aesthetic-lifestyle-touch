@@ -118,7 +118,7 @@ atomic(() => {
 });
 
 function readProducts(includeDisabled = false){
-  return db.prepare(`SELECT p.*, inventory.stock, COALESCE(r.rating, 0) AS actual_rating, COALESCE(r.count, 0) AS actual_reviews
+  return db.prepare(`SELECT p.*, inventory.stock, COALESCE(r.rating, json_extract(p.metadata,'$.rating'), 0) AS actual_rating, COALESCE(r.count, json_extract(p.metadata,'$.reviews'), 0) AS actual_reviews
     FROM products p JOIN inventory ON inventory.product_id = p.id
     LEFT JOIN (SELECT product_id, ROUND(AVG(rating),1) AS rating, COUNT(*) AS count
       FROM product_reviews WHERE status = 'approved' GROUP BY product_id) r ON r.product_id = p.id
