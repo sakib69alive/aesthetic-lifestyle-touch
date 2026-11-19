@@ -218,6 +218,7 @@ function createOrder(payload){
 
   decrementStock(items);
   saveOrder(order);
+  if (order.couponCode && typeof bumpAdminCouponUsage === "function") bumpAdminCouponUsage(order.couponCode);
   // Points are only ever debited once the order genuinely exists — same
   // "commit only when real" rule the online-payment flow follows, so an
   // abandoned or failed checkout never loses points for nothing.

@@ -249,7 +249,8 @@ const Cart = {
       this.coupon = trimmed;
       this.save();
       this.updateSummaryUI();
-      bumpAdminCouponUsage(trimmed);
+      // Usage is counted when an order is actually placed (see createOrder),
+      // not here — otherwise a limited coupon is burned the moment it's applied.
       const label = adminCoupon.type === "percentage" ? `${adminCoupon.value}% off` : adminCoupon.type === "fixed" ? `${bdt(adminCoupon.value)} off` : "free shipping";
       this.showCouponFeedback(`Code applied — ${label}.`, "success");
     } else if (COUPONS[trimmed]){

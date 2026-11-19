@@ -23,7 +23,7 @@ function initSiteFooter(){
   if (wc && wc.announcementActive && wc.announcement){
     const bar = document.createElement("div");
     bar.id = "site-announcement";
-    bar.innerHTML = `<p>${wc.announcement}</p><button type="button" id="announcement-close" aria-label="Dismiss announcement">✕</button>`;
+    bar.innerHTML = `<p>${escapeHTML(wc.announcement)}</p><button type="button" id="announcement-close" aria-label="Dismiss announcement">✕</button>`;
     document.body.insertBefore(bar, document.body.firstChild);
     const header = document.querySelector("header");
     function pinBelowBar(){
@@ -115,8 +115,8 @@ function initSiteFooter(){
      one long stack of open blocks was what made the footer ~1,900px tall. */
   const contactBodyHTML = `
     <div class="space-y-2 text-sm text-[var(--alt-muted)]">
-      <p>Email: <span style="color:var(--alt-black)">${(wc && wc.contactEmail) || "aestheticlifestyletouch@gmail.com"}</span></p>
-      <p>Phone: <span style="color:var(--alt-black)">${(wc && wc.contactPhone) || "01313667726"}</span></p>
+      <p>Email: <span style="color:var(--alt-black)">${escapeHTML((wc && wc.contactEmail) || "aestheticlifestyletouch@gmail.com")}</span></p>
+      <p>Phone: <span style="color:var(--alt-black)">${escapeHTML((wc && wc.contactPhone) || "01313667726")}</span></p>
       <p>Hours: <span style="color:var(--alt-black)">Sat–Thu, 10am–7pm (GMT+6)</span></p>
       <p>Address: <span style="color:var(--alt-black)">Dhaka, Bangladesh</span></p>
     </div>`;

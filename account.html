@@ -423,8 +423,14 @@
 
 <script>
 const params = new URLSearchParams(window.location.search);
-const redirectTo = params.get("redirect") || "dashboard.html";
-const guestRedirectTo = params.get("redirect") || "store.html";
+/* Only same-site pages are allowed as a post-login target — anything else
+   (javascript:, http://…, //evil.com) falls back to the default. */
+const SAFE_REDIRECTS = ["dashboard.html", "store.html", "checkout.html", "wishlist.html", "request-product.html", "Home.html"];
+function safeRedirect(value, fallback){
+  return SAFE_REDIRECTS.includes(value) ? value : fallback;
+}
+const redirectTo = safeRedirect(params.get("redirect"), "dashboard.html");
+const guestRedirectTo = safeRedirect(params.get("redirect"), "store.html");
 /* Checkout requires an account — no guest bypass on that one flow. */
 const checkoutRequired = params.get("redirect") === "checkout.html";
 if (checkoutRequired){

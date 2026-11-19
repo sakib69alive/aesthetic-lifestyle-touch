@@ -1117,10 +1117,10 @@ function renderReview(){
   document.getElementById("review-items").innerHTML = Cart.lines().map(({ line, product }) => `
     <div class="flex items-center gap-4">
       <div class="w-14 h-14 rounded-xl overflow-hidden bg-[var(--alt-surface)] flex-shrink-0">
-        <img src="${product.img}" alt="${product.name}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';" style="width:100%;height:100%;object-fit:cover;">
+        <img src="${product.img}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';" style="width:100%;height:100%;object-fit:cover;">
       </div>
       <div class="flex-1 min-w-0">
-        <p class="text-sm font-medium">${product.name}</p>
+        <p class="text-sm font-medium">${escapeHTML(product.name)}</p>
         <p class="text-xs text-[var(--alt-muted)] mt-0.5">Qty ${line.qty}${line.size ? " · Size " + line.size : ""}</p>
       </div>
       <span class="font-mono text-sm">${bdt((product.salePrice || product.price) * line.qty)}</span>
@@ -1140,10 +1140,10 @@ function renderSummary(){
   document.getElementById("summary-items").innerHTML = Cart.lines().map(({ line, product }) => `
     <div class="flex items-center gap-3">
       <div class="w-12 h-12 rounded-lg overflow-hidden bg-[var(--alt-surface)] flex-shrink-0">
-        <img src="${product.img}" alt="${product.name}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';" style="width:100%;height:100%;object-fit:cover;">
+        <img src="${product.img}" alt="${escapeHTML(product.name)}" loading="lazy" decoding="async" onerror="this.style.opacity='0.3';" style="width:100%;height:100%;object-fit:cover;">
       </div>
       <div class="flex-1 min-w-0">
-        <p class="text-[13px] font-medium truncate">${product.name}</p>
+        <p class="text-[13px] font-medium truncate">${escapeHTML(product.name)}</p>
         <p class="text-[11px] text-[var(--alt-muted)]">Qty ${line.qty}${line.size ? " · " + line.size : ""}</p>
       </div>
       <span class="font-mono text-[13px]">${bdt((product.salePrice || product.price) * line.qty)}</span>

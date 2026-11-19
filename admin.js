@@ -448,8 +448,8 @@ VIEW_RENDERERS.overview = function(){
         <p class="panel-title mb-4">Recent Reviews</p>
         ${recentReviews.length ? recentReviews.map(r => `
           <div class="mb-3">
-            <p class="text-sm">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)} <span class="text-[var(--alt-muted)] font-mono text-xs">${r.author}</span></p>
-            <p class="text-xs text-[var(--alt-muted)] mt-1 line-clamp-2">${r.text}</p>
+            <p class="text-sm">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)} <span class="text-[var(--alt-muted)] font-mono text-xs">${escapeHTML(r.author)}</span></p>
+            <p class="text-xs text-[var(--alt-muted)] mt-1 line-clamp-2">${escapeHTML(r.text)}</p>
           </div>
         `).join("") : `<p class="text-sm text-[var(--alt-muted)]">No reviews yet.</p>`}
       </div>
@@ -457,7 +457,7 @@ VIEW_RENDERERS.overview = function(){
         <p class="panel-title mb-4">Recent Support Requests</p>
         ${recentTickets.length ? recentTickets.map(t => `
           <div class="mb-3 flex items-center justify-between gap-2">
-            <div class="min-w-0"><p class="text-sm truncate">${t.subject}</p><p class="text-xs text-[var(--alt-muted)] font-mono">${customerName(t.userId)} · ${timeAgo(t.at)}</p></div>
+            <div class="min-w-0"><p class="text-sm truncate">${escapeHTML(t.subject)}</p><p class="text-xs text-[var(--alt-muted)] font-mono">${escapeHTML(customerName(t.userId))} ·${timeAgo(t.at)}</p></div>
             <span class="badge ${t.status === "Open" ? "badge-warn" : "badge-good"}"><span class="badge-dot"></span>${t.status}</span>
           </div>
         `).join("") : `<p class="text-sm text-[var(--alt-muted)]">No support requests yet.</p>`}
@@ -1871,7 +1871,9 @@ function openOrderDetail(id){
 
 function exportCSV(rows, fields, filename){
   const header = fields.join(",");
-  const lines = rows.map(r => fields.map(f => `"${String(r[f] ?? "").replace(/"/g, '""')}"`).join(","));
+  // Cells starting with = + - @ (or tab/CR) are formulas in Excel/Sheets — prefix with ' to keep them as text.
+  const safeCell = v => { const s = String(v ?? ""); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; };
+  const lines = rows.map(r => fields.map(f => `"${safeCell(r[f]).replace(/"/g, '""')}"`).join(","));
   const blob = new Blob([header + "\n" + lines.join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -2631,7 +2633,7 @@ function renderSupportTable(){
     return `
       <tr>
         <td><p class="text-sm">${escapeHTML(t.subject)}</p><p class="text-xs text-[var(--alt-muted)] font-mono">${t.id}</p></td>
-        <td class="text-xs">${customerName(t.userId)}</td>
+        <td class="text-xs">${escapeHTML(customerName(t.userId))}</td>
         <td><span class="badge ${m.priority === "Urgent" ? "badge-bad" : m.priority === "High" ? "badge-warn" : "badge-neutral"}"><span class="badge-dot"></span>${m.priority}</span></td>
         <td>${t.status === "Open" ? `<span class="badge badge-warn"><span class="badge-dot"></span>Open</span>` : `<span class="badge badge-good"><span class="badge-dot"></span>Resolved</span>`}</td>
         <td class="text-xs text-[var(--alt-muted)]">${new Date(t.at).toLocaleDateString()}</td>
@@ -2648,7 +2650,7 @@ function openTicketDetail(id, userId){
   const meta = ticketMeta();
   const m = meta[id] || { priority: "Normal" };
   const body = `
-    <p class="text-xs text-[var(--alt-muted)] font-mono mb-1">${t.id} · ${customerName(userId)}</p>
+    <p class="text-xs text-[var(--alt-muted)] font-mono mb-1">${t.id} · ${escapeHTML(customerName(userId))}</p>
     <p class="font-display text-lg mb-3">${escapeHTML(t.subject)}</p>
     <p class="text-sm text-[var(--alt-muted)] mb-5">${escapeHTML(t.message)}</p>
     <div class="mb-4">
@@ -2760,9 +2762,9 @@ VIEW_RENDERERS.settings = function(){
       <div class="panel" data-enter>
         <p class="panel-title mb-4">Manual Wallet Payments</p>
         <p class="text-sm text-[var(--alt-muted)] mb-3">No live payment gateway is connected yet. Customers send money straight to these numbers and submit a Transaction ID at checkout — you verify it against what you actually receive from each order's detail panel.</p>
-        <div class="mb-3"><label class="field-label">bKash Number</label><input id="st-wn-bkash" class="field-input" value="${s.walletNumbers.bkash}" placeholder="01XXXXXXXXX"></div>
-        <div class="mb-3"><label class="field-label">Nagad Number</label><input id="st-wn-nagad" class="field-input" value="${s.walletNumbers.nagad}" placeholder="01XXXXXXXXX"></div>
-        <div class="mb-4"><label class="field-label">Rocket Number</label><input id="st-wn-rocket" class="field-input" value="${s.walletNumbers.rocket}" placeholder="01XXXXXXXXX"></div>
+        <div class="mb-3"><label class="field-label">bKash Number</label><input id="st-wn-bkash" class="field-input" value="${escapeHTML(s.walletNumbers.bkash)}" placeholder="01XXXXXXXXX"></div>
+        <div class="mb-3"><label class="field-label">Nagad Number</label><input id="st-wn-nagad" class="field-input" value="${escapeHTML(s.walletNumbers.nagad)}" placeholder="01XXXXXXXXX"></div>
+        <div class="mb-4"><label class="field-label">Rocket Number</label><input id="st-wn-rocket" class="field-input" value="${escapeHTML(s.walletNumbers.rocket)}" placeholder="01XXXXXXXXX"></div>
         <div class="flex items-center justify-between mb-2"><span class="text-sm">Card Gateway API Keys</span><span class="future-tag">Future</span></div>
         <div class="flex items-center justify-between"><span class="text-sm">Email Template Delivery</span><span class="future-tag">Future</span></div>
       </div>
@@ -2957,7 +2959,7 @@ function renderCmdkResults(query){
   cmdkHighlight = 0;
   document.getElementById("adm-cmdk-results").innerHTML = results.length ? results.map((r, i) => `
     <div class="cmdk-item ${i === 0 ? "hl" : ""}" data-idx="${i}">
-      <span class="text-sm">${r.label}</span>
+      <span class="text-sm">${escapeHTML(r.label)}</span>
       <span class="cmdk-item-tag">${r.tag}</span>
     </div>
   `).join("") : `<p class="text-sm text-[var(--alt-muted)] px-5 py-6">No matches.</p>`;
@@ -3007,7 +3009,7 @@ document.getElementById("admin-login-submit").addEventListener("click", async ()
   if (!res.ok){ err.textContent = res.error; err.style.display = "block"; return; }
   err.style.display = "none";
   const redirectTo = new URLSearchParams(location.search).get("redirect");
-  if (redirectTo){ window.location.href = redirectTo; return; }
+  if (redirectTo === "cms.html" || redirectTo === "admin.html"){ window.location.href = redirectTo; return; }
   await bootAdminShell();
 });
 document.getElementById("admin-login-password").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("admin-login-submit").click(); });

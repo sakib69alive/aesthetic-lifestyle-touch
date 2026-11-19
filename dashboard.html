@@ -1051,7 +1051,7 @@ function renderOrders(){
         </div>
 
         <div class="order-detail mt-4 pt-4 border-t border-[var(--alt-border)]" id="detail-${o.id}">
-          ${items.map(p => `<div class="flex items-center justify-between text-sm py-1.5"><span>${p.name}${p.qty > 1 ? ` × ${p.qty}` : ""}</span><span class="font-mono">${bdt(p.unitPrice * p.qty)}</span></div>`).join("")}
+          ${items.map(p => `<div class="flex items-center justify-between text-sm py-1.5"><span>${escapeHTML(p.name)}${p.qty > 1 ? ` × ${p.qty}` : ""}</span><span class="font-mono">${bdt(p.unitPrice * p.qty)}</span></div>`).join("")}
         </div>
 
         <div class="flex items-center gap-2 mt-4 flex-wrap">
@@ -1487,7 +1487,7 @@ function openReturnRequestForm(order){
           <label class="return-item-row">
             <input type="checkbox" class="ret-item-check" data-index="${i}" style="accent-color:var(--alt-black);">
             <img src="${it.img || ""}" class="w-10 h-10 rounded-lg object-cover shrink-0" alt="">
-            <span class="text-sm flex-1">${it.name}${it.qty > 1 ? ` × ${it.qty}` : ""}</span>
+            <span class="text-sm flex-1">${escapeHTML(it.name)}${it.qty > 1 ? ` × ${it.qty}` : ""}</span>
           </label>
         `).join("")}
       </div>
@@ -1619,7 +1619,7 @@ function openReturnRequestDetail(id){
     <div class="mb-4">
       <div class="flex items-center justify-between mb-1"><span class="font-mono text-xs text-[var(--alt-muted)]">${r.id}</span><span class="badge ${returnStatusMeta(r.status).badgeClass}"><span class="badge-dot"></span>${returnStatusMeta(r.status).label}</span></div>
       <p class="text-sm font-medium">${RETURN_TYPES.find(t => t.slug === r.type).label} — Order ${r.orderId}</p>
-      <p class="text-xs text-[var(--alt-muted)] mt-1">${r.reasonCategory}: ${r.reason}</p>
+      <p class="text-xs text-[var(--alt-muted)] mt-1">${escapeHTML(r.reasonCategory)}: ${escapeHTML(r.reason)}</p>
     </div>
     ${r.refundMethod ? `<div class="border-t border-[var(--alt-border)] pt-4 mb-4"><p class="field-label mb-1">Resolution</p><p class="text-sm">${REFUND_METHODS.find(m => m.slug === r.refundMethod).label} — ${bdt(r.refundAmount || 0)}</p></div>` : ""}
     <div class="border-t border-[var(--alt-border)] pt-4">
@@ -1667,8 +1667,8 @@ function renderAddresses(){
           <span class="text-sm font-medium">${a.label}</span>
           ${a.isDefault ? `<span class="default-badge">Default</span>` : ""}
         </div>
-        <p class="text-sm">${a.name}${a.phone ? " · " + a.phone : ""}</p>
-        <p class="text-sm text-[var(--alt-muted)] mt-1">${[a.street, a.apartment, a.area, a.upazila, a.district, a.division, a.postal].filter(Boolean).join(", ")}</p>
+        <p class="text-sm">${escapeHTML(a.name)}${a.phone ? " · " + escapeHTML(a.phone) : ""}</p>
+        <p class="text-sm text-[var(--alt-muted)] mt-1">${[a.street, a.apartment, a.area, a.upazila, a.district, a.division, a.postal].filter(Boolean).map(escapeHTML).join(", ")}</p>
         <div class="flex items-center gap-2 mt-4">
           <button class="ghost-btn" data-action="edit">Edit</button>
           ${!a.isDefault ? `<button class="ghost-btn" data-action="default">Set Default</button>` : ""}
@@ -1774,7 +1774,7 @@ function renderPayments(){
   el.innerHTML = list.map(m => `
     <div class="info-card flex items-center justify-between">
       <div>
-        <p class="text-sm font-medium">${m.type === "card" ? `${m.name} · Card` : m.type[0].toUpperCase() + m.type.slice(1)}</p>
+        <p class="text-sm font-medium">${m.type === "card" ? `${escapeHTML(m.name)} · Card` : m.type[0].toUpperCase() + m.type.slice(1)}</p>
         <p class="text-sm text-[var(--alt-muted)] mt-1 font-mono">${m.masked}${m.expiry ? " · Exp " + m.expiry : ""}</p>
       </div>
       <div class="flex items-center gap-2">
@@ -1909,10 +1909,10 @@ function renderNotifications(){
       <div class="notif-dot"></div>
       <div class="flex-1">
         <div class="flex items-center justify-between gap-3">
-          <h4 class="text-sm font-medium">${n.title}</h4>
+          <h4 class="text-sm font-medium">${escapeHTML(n.title)}</h4>
           <span class="text-xs text-[var(--alt-muted)] font-mono shrink-0">${relativeTime(n.at)}</span>
         </div>
-        <p class="text-xs text-[var(--alt-muted)] mt-1">${n.body}</p>
+        <p class="text-xs text-[var(--alt-muted)] mt-1">${escapeHTML(n.body)}</p>
         <div class="flex items-center gap-2 mt-1.5">
           <span class="badge text-[var(--alt-muted)] font-mono inline-block">${n.category}</span>
           ${n.orderId ? `<button type="button" class="ghost-btn notif-track-btn" data-order-id="${n.orderId}" style="padding:2px 12px;font-size:11px;">Track Order</button>` : ""}

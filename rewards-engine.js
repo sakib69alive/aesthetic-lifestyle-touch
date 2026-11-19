@@ -234,13 +234,6 @@ function recordPromoClaim(code, userId){
 const PROMO_CLAIM_COOLDOWN_MS = 3000;
 let lastPromoClaimAttempt = 0;
 
-/* Owner/QA faucet — not a real promo, never shown in the admin Promo
-   Codes list, never claim-tracked. Lets the store owner spot-check the
-   scratch-card pipeline any time without burning a real one-per-account
-   code. Deliberately not gated by claim history — that's the whole
-   point, it has to work again on the very next entry. */
-const MASTER_TEST_PROMO_CODE = "SAKIB@";
-
 function claimPromoCode(code, userId){
   const now = Date.now();
   if (now - lastPromoClaimAttempt < PROMO_CLAIM_COOLDOWN_MS) return { ok: false, error: "Please wait a moment before trying again." };
@@ -248,12 +241,6 @@ function claimPromoCode(code, userId){
 
   const trimmed = (code || "").trim().toUpperCase();
   if (!trimmed) return { ok: false, error: "Enter a code first." };
-
-  if (trimmed === MASTER_TEST_PROMO_CODE){
-    const card = issueScratchCard(userId, "claim", trimmed);
-    if (!card) return { ok: false, error: "No rewards are currently configured." };
-    return { ok: true, card };
-  }
 
   const promo = getPromoCode(trimmed);
   if (!promo || !promo.active) return { ok: false, error: "That code isn't valid." };
