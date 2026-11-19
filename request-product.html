@@ -578,7 +578,10 @@ async function submitRpToServer(){
   if (btn) btn.disabled = true;
   let res;
   try {
-    res = await ALT_API.post("/api/custom-requests", { name: v("rp-contact-name"), email: v("rp-contact-email"), description: lines.slice(0, 4000), budget: v("rp-budget"), urgency: v("rp-urgency").toLowerCase() });
+    const ref = ["website", "marketplace", "instagram", "facebook", "tiktok", "youtube"].map(k => v("rp-link-" + k)).find(u => /^https:\/\//i.test(u));
+    const body = { name: v("rp-contact-name"), email: v("rp-contact-email"), phone: v("rp-contact-phone"), productName: v("rp-name"), description: lines.slice(0, 4000), budget: v("rp-budget"), urgency: v("rp-urgency").toLowerCase() };
+    if (ref) body.referenceUrl = ref;
+    res = await ALT_API.post("/api/custom-requests", body);
   } catch (e) { res = { ok: false, data: {} }; }
   if (btn) btn.disabled = false;
   if (!res.ok){

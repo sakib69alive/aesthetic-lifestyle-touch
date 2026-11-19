@@ -2260,8 +2260,16 @@ if (Auth.serverMode){
           <span class="badge badge-warn"><span class="badge-dot"></span>${E2(String(r.status).replace(/-/g, " "))}</span>
         </div>
         <p class="text-sm mt-3" style="white-space:pre-wrap;">${E2(String(r.description).slice(0, 400))}</p>
-        ${r.quotation != null ? `<p class="text-sm mt-3"><strong>Our quotation:</strong> ${E2(bdt(r.quotation))} — contact us to confirm.</p>` : ""}
+        ${r.quotation ? `<p class="text-sm mt-3"><strong>Our quotation:</strong> ${E2(bdt(r.quotation.amount))}${r.quotation.notes ? " — " + E2(r.quotation.notes) : ""}</p>` : ""}
+        ${r.status === "quoted" && r.quotation ? `<div class="flex gap-2 mt-3"><button class="ghost-btn" data-respond="yes" data-id="${E2(r.id)}">Accept quotation</button><button class="ghost-btn" data-respond="no" data-id="${E2(r.id)}">Decline</button></div>` : ""}
       </div>`).join("");
+    el2("custom-orders-list").querySelectorAll("[data-respond]").forEach(b => b.addEventListener("click", async () => {
+      b.disabled = true;
+      const res = await ALT_API.post("/api/me/custom-requests/" + encodeURIComponent(b.dataset.id) + "/respond", { accept: b.dataset.respond === "yes" }).catch(() => ({ ok: false, data: {} }));
+      if (!res.ok) showToast((res.data && res.data.error) || "That didn't work — please try again.");
+      else showToast(b.dataset.respond === "yes" ? "Quotation accepted — we'll be in touch." : "Quotation declined.");
+      renderCustomOrders();
+    }));
   };
 }
 

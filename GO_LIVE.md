@@ -26,7 +26,7 @@ Environment variables:
 | `DATABASE_PATH` | a path on a **persistent disk** (not the app folder if the host wipes it) |
 | `TRUST_PROXY` | `1` (behind Render/Railway proxy) |
 | `SSLCOMMERZ_STORE_ID` / `SSLCOMMERZ_STORE_PASSWD` / `SSLCOMMERZ_IS_LIVE` | only when you enable online payment (start with COD only) |
-Back up the SQLite file regularly.
+Back up the SQLite file regularly (`node server/backup.js <folder>`). Deploy files: `server/Dockerfile` and `server/render.yaml` (use it as the Blueprint path on Render; it mounts a persistent disk for the database).
 
 ## 3. Point the site at the API (one line)
 Edit `config.js`: set the production URL in `API_BASE_URL` (`"https://api.yourshop.com"`).

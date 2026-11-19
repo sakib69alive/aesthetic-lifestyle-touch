@@ -468,7 +468,7 @@
     let list;
     try { const res = await api("GET", "/api/admin/reviews?status=" + encodeURIComponent(filter.value)); if (!res.ok){ body.textContent = "Couldn't load."; return; } list = res.data.reviews; } catch (e) { return; }
     body.innerHTML = list.length ? list.map(r => `<div class="mb-4 pb-4" style="border-bottom:1px solid var(--alt-border);">
-        <p class="text-sm">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)} <span class="text-xs text-[var(--alt-muted)]">· ${E(r.author)} · product #${E(r.productId)} · ${E(when(r.createdAt))}</span></p>
+        <p class="text-sm">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)} <span class="text-xs text-[var(--alt-muted)]">· ${E(r.author)} · product #${E(r.productId)} · ${E(when(r.at || r.createdAt))}</span></p>
         <p class="text-sm mt-1" style="white-space:pre-wrap;">${E(r.text)}</p>
         ${r.reply ? `<p class="text-xs mt-1 text-[var(--alt-muted)]">Your reply: ${E(r.reply)}</p>` : ""}
         <div class="mt-2 flex gap-2 flex-wrap items-center">
@@ -485,7 +485,7 @@
   });
 
   /* ---- Custom product requests ---- */
-  const REQ_STATUSES = ["submitted", "under-review", "awaiting-confirmation", "quotation-sent", "advance-pending", "advance-paid", "sourcing", "ordered", "in-transit", "arrived", "quality-check", "ready-for-final", "final-pending", "final-paid", "packed", "shipped", "delivered", "completed", "cancelled", "rejected"];
+  const REQ_STATUSES = ["under-review", "quoted", "accepted", "declined", "completed"];   // what the server accepts (new requests start as "submitted")
   addView("live-requests", "Product Requests", `<path d="M9 3h6l1 4H8z"/><path d="M4 7h16l-1.5 13h-13z"/>`, async function load(){
     const body = shell("live-requests", "Product Requests");
     let list;
@@ -493,15 +493,18 @@
     body.innerHTML = list.length ? list.map(r => `<div class="mb-4 pb-4" style="border-bottom:1px solid var(--alt-border);">
         <p class="text-sm font-medium">${E(r.name)} <span class="text-xs text-[var(--alt-muted)] font-normal">· <a class="underline" href="mailto:${E(r.email)}">${E(r.email)}</a> · ${E(when(r.createdAt))}</span></p>
         <p class="text-sm mt-1" style="white-space:pre-wrap;">${E(r.description)}</p>
-        <p class="text-xs mt-1 text-[var(--alt-muted)]">Budget: ${E(r.budget || "—")} · Urgency: ${E(r.urgency)}</p>
+        <p class="text-xs mt-1 text-[var(--alt-muted)]">${r.productName ? "Product: " + E(r.productName) + " · " : ""}Budget: ${E(r.budget || "—")} · Urgency: ${E(r.urgency)}${r.phone ? " · Phone: " + E(r.phone) : ""}${/^https:\/\//i.test(r.referenceUrl || "") ? ` · <a class="underline" target="_blank" rel="noopener noreferrer" href="${E(r.referenceUrl)}">reference link</a>` : ""}</p>
         <div class="mt-2 flex gap-2 flex-wrap items-center" data-req="${E(r.id)}">
-          <select class="adm-input" data-f="status">${REQ_STATUSES.map(s => `<option value="${E(s)}" ${s === r.status ? "selected" : ""}>${E(s)}</option>`).join("")}</select>
-          <input class="adm-input" data-f="quote" type="number" step="0.01" placeholder="Quotation ৳" value="${r.quotation == null ? "" : E(r.quotation)}" style="width:150px;">
+          <select class="adm-input" data-f="status">${(REQ_STATUSES.includes(r.status) ? REQ_STATUSES : [r.status].concat(REQ_STATUSES)).map(s => `<option value="${E(s)}" ${s === r.status ? "selected" : ""}>${E(s)}</option>`).join("")}</select>
+          <input class="adm-input" data-f="quote" type="number" step="0.01" placeholder="Quotation ৳" value="${r.quotation ? E(r.quotation.amount) : ""}" style="width:140px;">
+          <input class="adm-input" data-f="notes" placeholder="Note to customer" value="${r.quotation ? E(r.quotation.notes || "") : ""}" style="min-width:200px;">
           <button class="adm-btn adm-btn-primary" data-save>Save</button>
         </div></div>`).join("") : "No product requests yet.";
     body.querySelectorAll("[data-req]").forEach(row => row.querySelector("[data-save]").addEventListener("click", () => {
       const q = row.querySelector('[data-f="quote"]').value;
-      mutate("PATCH", "/api/admin/custom-requests/" + encodeURIComponent(row.dataset.req), { status: row.querySelector('[data-f="status"]').value, quotation: q === "" ? null : Number(q) }, "Saved.", load);
+      const body = { status: row.querySelector('[data-f="status"]').value };
+      if (q !== "") body.quotation = { amount: Number(q), notes: row.querySelector('[data-f="notes"]').value.trim() };
+      mutate("PATCH", "/api/admin/custom-requests/" + encodeURIComponent(row.dataset.req), body, "Saved.", load);
     }));
   });
 

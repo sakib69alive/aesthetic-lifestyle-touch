@@ -1364,8 +1364,8 @@ const serverReviews = ALT_API.configured();
 if (serverReviews){
   realReviews = [];
   ALT_API.get(`/api/products/${encodeURIComponent(product.id)}/reviews`).then(res => {
-    if (!res.ok) return;
-    realReviews = (res.data.reviews || []).map(x => ({ id: x.id, author: x.author, rating: x.rating, text: x.text, photos: x.photos || [], reply: x.reply, at: x.createdAt, pinned: x.pinned, helpfulCount: x.helpfulCount || 0, _voted: false }));
+    if (!res.data || !Array.isArray(res.data.reviews)) return;
+    realReviews = (res.data.reviews || []).map(x => ({ id: x.id, author: x.author, rating: x.rating, text: x.text, photos: x.photos || [], reply: x.reply, at: x.at || x.createdAt, pinned: x.pinned, helpfulCount: (x.helpful != null ? x.helpful : x.helpfulCount) || 0, _voted: false }));
     renderReviewsList();
   }).catch(() => {});
 }
