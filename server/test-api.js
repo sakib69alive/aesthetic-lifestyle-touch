@@ -424,7 +424,7 @@ test("delivered purchases earn one review, moderation controls counts and votes 
   assert.deepEqual(await publicList(), []);
   await invoke(adminReviews, "/reviews/:id", "patch", { status: "approved", pinned: true, reply: "Thank you" }, { id: reviewId });
   assert.equal((await publicList())[0].author, "Fixture B.");
-  assert.deepEqual((await invoke(reviews, "/products/:id/reviews", "get", null, { id: "1" })).data.summary, { average: 4, count: 1 });
+  assert.deepEqual({ ...(await invoke(reviews, "/products/:id/reviews", "get", null, { id: "1" })).data.summary }, { average: 4, count: 1 });
   assert.equal(readProducts()[0].rating, 4);
   assert.equal(readProducts()[0].reviews, 1);
   const vote = cookie => invoke(reviews, "/reviews/:id/helpful", "post", {}, { id: reviewId }, cookie);
