@@ -2075,6 +2075,81 @@ window.addEventListener("load", () => {
   document.querySelectorAll("[data-enter]").forEach(el => el.classList.add("in"));
 });
 
+/* Server mode: Returns and the Mystery Reward cards come from the account on the server.
+   The server decides eligibility (delivered + paid, 14-day window; reward cards open after that window). */
+if (Auth.serverMode){
+  const E = escapeHTML, el = id => document.getElementById(id);
+  const prizeText = r => !r ? "" : r.type === "percentage" ? `${r.value}% off your next order` : r.type === "free-shipping" ? "Free shipping" : r.type === "coins" ? `${r.value} reward coins` : "Better luck next time";
+  let serverCards = [];
+
+  renderRewardsAvailable = async function(){
+    try { const r = await ALT_API.get("/api/me/scratch-cards"); if (r.ok) serverCards = r.data.cards || []; } catch (e) { /* keep last */ }
+    el("rewards-available-wrap").style.display = serverCards.length ? "block" : "none";
+    el("rewards-available-grid").innerHTML = serverCards.map(c => {
+      const ref = "ALT-" + String(c.orderId).slice(0, 8).toUpperCase();
+      if (c.result) return `<div class="reward-locked-card"><p class="text-sm font-medium">${E(prizeText(c.result))}</p>${c.result.code ? `<p class="font-mono text-xs mt-2">Code: ${E(c.result.code)}${c.result.expiry ? " · until " + E(new Date(c.result.expiry).toLocaleDateString()) : ""}</p>` : ""}<p class="text-xs text-[var(--alt-muted)] mt-2">From order ${E(ref)}</p></div>`;
+      if (c.eligible) return `<div class="reward-locked-card"><p class="text-sm font-medium">Your Mystery Reward is ready</p><button class="ghost-btn mt-3" data-claim="${E(c.orderId)}">Scratch to reveal</button><p class="text-xs text-[var(--alt-muted)] mt-2">From order ${E(ref)}</p></div>`;
+      return `<div class="reward-locked-card"><p class="text-sm font-medium">Mystery Reward</p><p class="text-xs text-[var(--alt-muted)] mt-1">Opens on ${E(new Date(c.availableAt).toLocaleDateString())}, after the return window.</p><p class="text-xs text-[var(--alt-muted)] mt-2">From order ${E(ref)}</p></div>`;
+    }).join("");
+    el("rewards-available-grid").querySelectorAll("[data-claim]").forEach(b => b.addEventListener("click", async () => {
+      b.disabled = true;
+      const r = await ALT_API.post(`/api/me/scratch-cards/${encodeURIComponent(b.dataset.claim)}/claim`, {}).catch(() => ({ ok: false, data: {} }));
+      if (!r.ok) showToast((r.data && r.data.error) || "That card can't be opened yet.");
+      renderRewardsAvailable();
+      syncAccountLoyalty().then(changed => { if (changed) renderRewards(); });
+    }));
+    const ready = serverCards.filter(c => c.eligible).length;
+    const badge = el("rewards-vault-badge");
+    badge.textContent = ready; badge.style.display = ready > 0 ? "" : "none";
+    renderRewardsCoupons();
+  };
+  renderRewardsCoupons = function(){
+    const won = serverCards.filter(c => c.result && c.result.code);
+    el("rewards-coupon-chips").innerHTML = "";
+    el("rewards-coupons-empty").style.display = won.length ? "none" : "block";
+    el("rewards-coupons-list").innerHTML = won.map(c => `<div class="info-card"><p class="text-sm font-medium">${E(prizeText(c.result))}</p><p class="font-mono text-xs mt-1">${E(c.result.code)}${c.result.expiry ? " · valid until " + E(new Date(c.result.expiry).toLocaleDateString()) : ""}</p></div>`).join("");
+  };
+  renderRewardsHistory = function(){ el("rewards-history").innerHTML = ""; el("rewards-empty").style.display = "none"; };
+  el("rewards-claim-input").closest(".overview-card").style.display = "none"; // promo codes aren't on the server yet
+
+  renderReturns = async function(){
+    let returns = [];
+    try { const r = await ALT_API.get("/api/me/returns"); if (r.ok) returns = r.data.returns || []; } catch (e) { /* keep empty */ }
+    const asked = new Set(returns.map(r => r.orderId));
+    const open = ordersForUser(currentUser.id).filter(o => o.serverOrderId && o.status === "delivered" && !asked.has(o.serverOrderId));
+    el("returns-empty").style.display = (returns.length || open.length) ? "none" : "flex";
+    const badgeClass = s => s === "approved" || s === "received" ? "badge-good" : s === "rejected" ? "badge-bad" : "badge-warn";
+    el("returns-list").innerHTML = open.map(o => `
+      <div class="order-card">
+        <p class="text-sm font-medium">Return order ${E(o.id)}</p>
+        <p class="text-xs text-[var(--alt-muted)] mt-0.5">The whole order, within 14 days of delivery.</p>
+        <textarea class="field-input mt-3" rows="2" data-reason="${E(o.serverOrderId)}" placeholder="Why are you returning it?"></textarea>
+        <button class="ghost-btn mt-3" data-return="${E(o.serverOrderId)}">Request return</button>
+      </div>`).join("") + returns.map(r => `
+      <div class="order-card">
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div><p class="text-sm font-medium">Return request</p><p class="text-xs text-[var(--alt-muted)] font-mono mt-0.5">Order ALT-${E(String(r.orderId).slice(0, 8).toUpperCase())} · ${E(new Date(r.createdAt).toLocaleDateString())}</p></div>
+          <span class="badge ${badgeClass(r.status)}"><span class="badge-dot"></span>${E(r.status)}</span>
+        </div>
+        <p class="text-sm mt-3" style="white-space:pre-wrap;">${E(r.reason)}</p>
+      </div>`).join("");
+    el("returns-list").querySelectorAll("[data-return]").forEach(b => b.addEventListener("click", async () => {
+      const id = b.dataset.return;
+      const reason = el("returns-list").querySelector(`[data-reason="${CSS.escape(id)}"]`).value.trim();
+      if (!reason){ showToast("Tell us why you're returning it."); return; }
+      b.disabled = true;
+      const r = await ALT_API.post(`/api/me/orders/${encodeURIComponent(id)}/return`, { reason }).catch(() => ({ ok: false, data: {} }));
+      if (!r.ok){ showToast((r.data && r.data.error) || "We couldn't send that request."); b.disabled = false; return; }
+      showToast("Return requested — we'll review it.");
+      renderReturns();
+    }));
+    const active = returns.filter(r => r.status === "pending" || r.status === "approved").length;
+    const badge = el("returns-badge");
+    badge.textContent = active; badge.style.display = active > 0 ? "" : "none";
+  };
+  openReturnRequestForm = function(){ setView("returns"); };
+}
+
 /* Server mode: pull this account's orders and points once on load, then repaint the open view. */
 if (Auth.serverMode){
   Promise.all([syncAccountOrders(), syncAccountLoyalty()]).then(([ordersChanged, pointsChanged]) => {
