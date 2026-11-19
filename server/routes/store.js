@@ -4,6 +4,7 @@ const { db } = require("../db");
 const { createOrder, previewCoupon, field, email, hash, readProducts } = require("../store");
 
 const { currentCustomer } = require("./customer");
+require("./customer-data");
 const { checkoutSettings } = require("../checkout-settings");
 const { notifyOrder } = require("../mail");
 const router = express.Router();
@@ -35,8 +36,9 @@ router.get("/orders/:id/status", (req, res) => {
 router.post("/contact", (req, res) => {
   const body = req.body || {};
   const id = randomUUID();
-  db.prepare("INSERT INTO tickets (id,name,email,subject,message,created_at) VALUES (?,?,?,?,?,?)")
-    .run(id, field(body.name, 120, "name"), email(body.email), field(body.subject, 160, "subject"), field(body.message, 4000, "message"), Date.now());
+  const customer = req.get("origin") === req.app.locals.siteOrigin ? currentCustomer(req) : null;
+  db.prepare("INSERT INTO tickets (id,name,email,subject,message,created_at,customer_id) VALUES (?,?,?,?,?,?,?)")
+    .run(id, field(body.name, 120, "name"), email(body.email), field(body.subject, 160, "subject"), field(body.message, 4000, "message"), Date.now(), customer?.id ?? null);
   res.status(201).json({ ok: true, ticketId: id });
 });
 module.exports = router;

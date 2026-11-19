@@ -1,0 +1,8 @@
+**
+!package.json
+!package-lock.json
+!products.json
+!*.js
+!routes/
+!routes/**.js
+test-api.js

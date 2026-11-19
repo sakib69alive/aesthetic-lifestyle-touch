@@ -376,3 +376,95 @@ test("coupon preview applies checkout rules without consuming a redemption", asy
     ok: true, type: "free-shipping", discountBDT: 0, freeShipping: true, maxShippingDiscountBDT: 50,
   });
 });
+
+test("catalog serves the full generated shape, validates media and protects rating fields", async () => {
+  const store = require("./routes/store");
+  const products = (await invoke(store, "/products", "get")).data.products;
+  const seed = require("./products.json");
+  const keys = Object.keys(seed[0]).sort();
+  assert.equal(seed.length, 40);
+  for (const item of seed){
+    const product = products.find(row => row.id === item.id);
+    assert.deepEqual(Object.keys(product).sort(), keys);
+    assert.equal(product.img, item.img);
+    assert.deepEqual(product.gallery, item.gallery);
+  }
+  await assert.rejects(invoke(admin, "/products/:id", "patch", { img: "http://example.test/image.jpg" }, { id: "1" }), { status: 400 });
+  await invoke(admin, "/products/:id", "patch", {
+    brand: "Test brand", desc: "Updated product description", tags: ["test-category"],
+    specs: { Material: "Steel" }, badge: null, rating: 5, reviews: 900,
+  }, { id: "1" });
+  const edited = readProducts().find(item => item.id === 1);
+  assert.equal(edited.brand, "Test brand");
+  assert.deepEqual(edited.specs, { Material: "Steel" });
+  assert.equal(edited.rating, 0);
+  assert.equal(edited.reviews, 0);
+});
+
+async function testCustomer(email){
+  const account = await invoke(customerRoutes, "/signup", "post", {
+    name: "Fixture Buyer", email, password: randomBytes(24).toString("hex"),
+  });
+  return { id: account.data.customer.id, cookie: "alt_customer=" + account.session.value };
+}
+
+test("delivered purchases earn one review, moderation controls counts and votes are unique", async () => {
+  const { reviews, adminReviews } = require("./routes/reviews");
+  const buyer = await testCustomer("reviewer@example.test");
+  const input = { productId: 1, rating: 4, text: "Fixture review", photos: ["https://example.test/review.jpg"] };
+  const submit = () => invoke(reviews, "/me/reviews", "post", input, {}, buyer.cookie);
+  await assert.rejects(submit(), { status: 403 });
+  const order = createOrder({ ...checkout, paymentMethod: "cod" }, buyer.id);
+  for (const status of ["confirmed", "packed", "shipped", "out-for-delivery", "delivered"]){
+    await invoke(admin, "/orders/:id/status", "patch", { status }, { id: order.orderId });
+  }
+  const reviewId = (await submit()).data.reviewId;
+  await assert.rejects(submit(), { status: 409 });
+  const publicList = async () => (await invoke(reviews, "/products/:id/reviews", "get", null, { id: "1" })).data.reviews;
+  assert.deepEqual(await publicList(), []);
+  await invoke(adminReviews, "/reviews/:id", "patch", { status: "approved", pinned: true, reply: "Thank you" }, { id: reviewId });
+  assert.equal((await publicList())[0].author, "Fixture");
+  assert.equal(readProducts()[0].rating, 4);
+  assert.equal(readProducts()[0].reviews, 1);
+  const vote = cookie => invoke(reviews, "/reviews/:id/helpful", "post", {}, { id: reviewId }, cookie);
+  assert.equal((await vote(buyer.cookie)).data.counted, true);
+  assert.equal((await vote(buyer.cookie)).data.counted, false);
+  assert.equal((await vote()).data.counted, true);
+  assert.equal((await vote()).data.counted, false);
+  assert.equal((await publicList())[0].helpfulCount, 2);
+  await invoke(adminReviews, "/reviews/:id", "patch", { status: "rejected" }, { id: reviewId });
+  assert.deepEqual(await publicList(), []);
+  assert.equal(readProducts()[0].reviews, 0);
+});
+
+test("address, ticket and custom request data are isolated by customer", async () => {
+  const store = require("./routes/store");
+  const { customerData, adminRequests } = require("./routes/customer-data");
+  const owner = await testCustomer("address-owner@example.test");
+  const other = await testCustomer("address-other@example.test");
+  const input = { name: "Recipient", street: "Test street", division: "Dhaka", district: "Dhaka" };
+  const save = () => invoke(customerData, "/me/addresses", "post", input, {}, owner.cookie);
+  const id = (await save()).data.address.id;
+  for (let i = 1; i < 10; i++) await save();
+  await assert.rejects(save(), { status: 409 });
+  await assert.rejects(invoke(customerData, "/me/addresses/:id", "patch", { label: "Other" }, { id }, other.cookie), { status: 404 });
+  await invoke(customerData, "/me/addresses/:id", "delete", null, { id }, owner.cookie);
+  const addresses = (await invoke(customerData, "/me/addresses", "get", null, {}, owner.cookie)).data.addresses;
+  assert.equal(addresses.length, 9);
+  assert.equal(addresses.filter(address => address.isDefault).length, 1);
+
+  const contact = { name: "Fixture", email: "address-owner@example.test", subject: "Test", message: "Test ticket" };
+  await invoke(store, "/contact", "post", contact, {}, owner.cookie);
+  await invoke(store, "/contact", "post", contact);
+  const tickets = cookie => invoke(customerData, "/me/tickets", "get", null, {}, cookie);
+  assert.equal((await tickets(owner.cookie)).data.tickets.length, 1);
+  assert.equal((await tickets(other.cookie)).data.tickets.length, 0);
+
+  const { requestId } = (await invoke(customerData, "/custom-requests", "post", {
+    description: "Find a test product", budget: "500 - 1000", urgency: "High",
+  }, {}, owner.cookie)).data;
+  await invoke(adminRequests, "/custom-requests/:id", "patch", { status: "quotation-sent", quotation: 850 }, { id: requestId });
+  const requests = cookie => invoke(customerData, "/me/custom-requests", "get", null, {}, cookie);
+  assert.equal((await requests(owner.cookie)).data.requests[0].quotation, 850);
+  assert.equal((await requests(other.cookie)).data.requests.length, 0);
+});

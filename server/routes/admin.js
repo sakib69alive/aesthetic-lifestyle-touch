@@ -6,6 +6,7 @@ const { atomic, requireInput, field, email, token, restockOrder, readProducts, r
 
 const { checkoutSettings, saveCheckoutSettings, wallets } = require("../checkout-settings");
 const { notifyOrder } = require("../mail");
+const { editableMetadata, readMetadata } = require("../product-fields");
 const router = express.Router();
 const derive = promisify(argon2);
 const cookie = "alt_admin";
@@ -370,15 +371,16 @@ function productFields(body, current){
     requireInput(Array.isArray(values[key]) && values[key].length <= 30, "Invalid " + key + ".");
     return JSON.stringify([...new Set(values[key].map(value => field(value, 40, key)))]);
   };
-  return { name, price, sale, stock: values.stock, enabled: Number(values.enabled), colors: variants("colors"), sizes: variants("sizes") };
+  const metadata = JSON.stringify({ ...editableMetadata(values, requireInput, field), rating: current.rating ?? 0, reviews: current.reviews ?? 0 });
+  return { metadata, name, price, sale, stock: values.stock, enabled: Number(values.enabled), colors: variants("colors"), sizes: variants("sizes") };
 }
 
 router.get("/products", (req, res) => res.json({ ok: true, products: readProducts(true) }));
 router.post("/products", requireOrigin, (req, res) => {
   const product = productFields(req.body, { enabled: true, colors: [], sizes: [] });
   const id = atomic(() => {
-    const created = db.prepare("INSERT INTO products(name,price,sale_price,colors,sizes,enabled) VALUES (?,?,?,?,?,?)")
-      .run(product.name,product.price,product.sale,product.colors,product.sizes,product.enabled);
+    const created = db.prepare("INSERT INTO products(name,price,sale_price,colors,sizes,enabled,metadata) VALUES (?,?,?,?,?,?,?)")
+      .run(product.name,product.price,product.sale,product.colors,product.sizes,product.enabled,product.metadata);
     db.prepare("INSERT INTO inventory VALUES (?,?)").run(created.lastInsertRowid,product.stock);
     return created.lastInsertRowid;
   });
@@ -390,13 +392,14 @@ router.patch("/products/:id", requireOrigin, (req, res) => {
   atomic(() => {
     const row = db.prepare("SELECT products.*, inventory.stock FROM products JOIN inventory ON product_id = id WHERE id = ?").get(id);
     requireInput(row, "Product not found.", 404);
-    const current = { name: row.name, price: row.price / 100, salePrice: row.sale_price === null ? null : row.sale_price / 100,
+    const current = { ...readMetadata(row), name: row.name, price: row.price / 100, salePrice: row.sale_price === null ? null : row.sale_price / 100,
       colors: JSON.parse(row.colors), sizes: JSON.parse(row.sizes), stock: row.stock, enabled: Boolean(row.enabled) };
     const product = productFields(req.body, current);
-    db.prepare("UPDATE products SET name=?,price=?,sale_price=?,colors=?,sizes=?,enabled=? WHERE id=?")
-      .run(product.name,product.price,product.sale,product.colors,product.sizes,product.enabled,id);
+    db.prepare("UPDATE products SET name=?,price=?,sale_price=?,colors=?,sizes=?,enabled=?,metadata=? WHERE id=?")
+      .run(product.name,product.price,product.sale,product.colors,product.sizes,product.enabled,product.metadata,id);
     if (Object.hasOwn(req.body || {}, "stock")) db.prepare("UPDATE inventory SET stock=? WHERE product_id=?").run(product.stock,id);
   });
   res.json({ ok: true, productId: id });
 });
+router.use(require("./reviews").adminReviews, require("./customer-data").adminRequests);
 module.exports = router;

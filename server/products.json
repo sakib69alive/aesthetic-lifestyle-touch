@@ -2,390 +2,1399 @@
   {
     "id": 1,
     "name": "Aura Headphones",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 20790,
+    "salePrice": null,
     "stock": 32,
     "colors": [
       "#0A0A0A",
       "#C9C2B4",
       "#E8E6E1"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "tech",
+      "new-arrivals"
+    ],
+    "badge": "New",
+    "desc": "Matte ceramic shell with adaptive spatial audio, tuned for long, quiet listening.",
+    "img": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "18 × 16 × 7 cm",
+      "Weight": "270 g",
+      "Material": "Ceramic composite, memory foam",
+      "Compatibility": "Bluetooth 5.3, USB-C",
+      "Country of Origin": "Assembled in Vietnam",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.8,
+    "reviews": 124
   },
   {
     "id": 2,
     "name": "Halo Desk Lamp",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 10560,
+    "salePrice": null,
     "stock": 41,
     "colors": [
       "#0A0A0A",
       "#8A8A8A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "desk-setup",
+      "trending"
+    ],
+    "badge": "Trending",
+    "desc": "Anodized aluminum arm with three warmth settings and a weighted, silent base.",
+    "img": "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "48 cm height, 22 cm base",
+      "Weight": "1.1 kg",
+      "Material": "Anodized aluminum, weighted steel base",
+      "Compatibility": "USB-C powered, 100–240V",
+      "Country of Origin": "Assembled in Taiwan",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.6,
+    "reviews": 98
   },
   {
     "id": 3,
     "name": "Orbit Watch",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 27390,
+    "salePrice": null,
     "stock": 4,
     "colors": [
       "#0A0A0A",
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "tech",
+      "new-arrivals",
+      "best-sellers"
+    ],
+    "badge": "New",
+    "desc": "Sapphire face, ten-day battery, and a clasp machined from a single block of steel.",
+    "img": "https://images.unsplash.com/photo-1544117519-31a4b719223d?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1544117519-31a4b719223d?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "42 mm case",
+      "Weight": "58 g",
+      "Material": "Sapphire crystal, stainless steel",
+      "Compatibility": "iOS & Android",
+      "Country of Origin": "Assembled in Switzerland",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.9,
+    "reviews": 210
   },
   {
     "id": 4,
     "name": "Dune Vase",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 7480,
+    "salePrice": null,
     "stock": 19,
     "colors": [
       "#E8E6E1",
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "lifestyle"
+    ],
+    "badge": null,
+    "desc": "Hand-poured stoneware with a soft matte finish, no two exactly alike.",
+    "img": "https://images.unsplash.com/photo-1602874801007-bd458bb1b8b6?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1602874801007-bd458bb1b8b6?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "24 × 14 cm",
+      "Weight": "820 g",
+      "Material": "Hand-poured stoneware",
+      "Compatibility": "—",
+      "Country of Origin": "Handmade in Portugal",
+      "Warranty": "30-Day Quality Guarantee"
+    },
+    "rating": 4.7,
+    "reviews": 56
   },
   {
     "id": 5,
     "name": "Tray Charger",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 8690,
+    "salePrice": null,
     "stock": 27,
     "colors": [
       "#0A0A0A",
       "#E8E6E1"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "desk-setup",
+      "gadgets",
+      "new-arrivals"
+    ],
+    "badge": "New",
+    "desc": "Three-in-one wireless charging tray finished in woven performance fabric.",
+    "img": "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "20 × 12 × 1.2 cm",
+      "Weight": "180 g",
+      "Material": "Woven performance fabric, aluminum core",
+      "Compatibility": "Qi wireless, 3-in-1",
+      "Country of Origin": "Assembled in Vietnam",
+      "Warranty": "1-Year Limited"
+    },
+    "rating": 4.5,
+    "reviews": 77
   },
   {
     "id": 6,
     "name": "Echo Speaker",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 14190,
-    "stock": 22,
     "salePrice": 10890,
+    "stock": 22,
     "colors": [
       "#C9C2B4",
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "tech",
+      "trending",
+      "best-sellers"
+    ],
+    "badge": "Trending",
+    "desc": "360° sound from a compact woven shell that looks at home anywhere.",
+    "img": "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "16 × 16 × 18 cm",
+      "Weight": "980 g",
+      "Material": "Woven acoustic fabric, aluminum",
+      "Compatibility": "Bluetooth 5.3, Wi-Fi",
+      "Country of Origin": "Assembled in Vietnam",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.6,
+    "reviews": 143
   },
   {
     "id": 7,
     "name": "Fold Wallet",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 5940,
+    "salePrice": null,
     "stock": 38,
     "colors": [
       "#0A0A0A",
       "#8A8A8A",
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "accessories",
+      "lifestyle"
+    ],
+    "badge": null,
+    "desc": "Full-grain leather, RFID-shielded, breaks in beautifully over the first month.",
+    "img": "https://images.unsplash.com/photo-1523170335258-f5ed11844a49?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1523170335258-f5ed11844a49?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "11 × 8.5 × 1.5 cm",
+      "Weight": "70 g",
+      "Material": "Full-grain leather, RFID shield",
+      "Compatibility": "Holds up to 8 cards",
+      "Country of Origin": "Handmade in Italy",
+      "Warranty": "1-Year Craftsmanship"
+    },
+    "rating": 4.4,
+    "reviews": 61
   },
   {
     "id": 8,
     "name": "Ember Candle",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 4620,
+    "salePrice": null,
     "stock": 54,
     "colors": [
       "#E8E6E1"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "best-sellers"
+    ],
+    "badge": null,
+    "desc": "Poured into a matte concrete vessel; sixty hours of clean, quiet burn.",
+    "img": "https://images.unsplash.com/photo-1602928321679-560bb453f190?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1602928321679-560bb453f190?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "9 × 9 × 10 cm",
+      "Weight": "620 g",
+      "Material": "Concrete vessel, soy-coconut wax",
+      "Compatibility": "60-hour burn time",
+      "Country of Origin": "Hand-poured in-house",
+      "Warranty": "Satisfaction Guarantee"
+    },
+    "rating": 4.8,
+    "reviews": 189
   },
   {
     "id": 9,
     "name": "Noir ANC Headphones",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 24990,
+    "salePrice": null,
     "stock": 18,
     "colors": [
       "#0A0A0A",
       "#8A8A8A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "tech",
+      "new-arrivals",
+      "best-sellers"
+    ],
+    "badge": "New",
+    "desc": "Over-ear active noise cancelling with a 40-hour battery and soft protein-leather cushions.",
+    "img": "https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "19 × 17 × 8 cm",
+      "Weight": "254 g",
+      "Material": "Protein leather, aluminum",
+      "Compatibility": "Bluetooth 5.3, USB-C, 3.5 mm",
+      "Country of Origin": "Assembled in Vietnam",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.8,
+    "reviews": 167
   },
   {
     "id": 10,
     "name": "Monitor Headphones",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 12990,
+    "salePrice": null,
     "stock": 26,
     "colors": [
       "#8A8A8A",
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "tech",
+      "desk-setup"
+    ],
+    "badge": null,
+    "desc": "Closed-back studio drivers with a flat, honest response — made for long edits and long evenings.",
+    "img": "https://images.unsplash.com/photo-1583394838336-acd977736f90?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1583394838336-acd977736f90?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "20 × 18 × 9 cm",
+      "Weight": "310 g",
+      "Material": "ABS, memory foam",
+      "Compatibility": "3.5 mm / 6.3 mm wired",
+      "Country of Origin": "Assembled in China",
+      "Warranty": "1-Year Limited"
+    },
+    "rating": 4.5,
+    "reviews": 84
   },
   {
     "id": 11,
     "name": "Studio Wired Headphones",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 6490,
+    "salePrice": null,
     "stock": 44,
     "colors": [
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "tech",
+      "accessories"
+    ],
+    "badge": null,
+    "desc": "Lightweight on-ear pair with a tangle-resistant cable and a folding frame for the bag.",
+    "img": "https://images.unsplash.com/photo-1572536147248-ac59a8abfa4b?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1572536147248-ac59a8abfa4b?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "17 × 15 × 6 cm",
+      "Weight": "180 g",
+      "Material": "ABS, foam",
+      "Compatibility": "3.5 mm wired",
+      "Country of Origin": "Assembled in China",
+      "Warranty": "1-Year Limited"
+    },
+    "rating": 4.3,
+    "reviews": 52
   },
   {
     "id": 12,
     "name": "Pulse Earbuds",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 8790,
-    "stock": 60,
     "salePrice": 6990,
+    "stock": 60,
     "colors": [
       "#0A0A0A",
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "tech",
+      "gadgets",
+      "trending"
+    ],
+    "badge": "Trending",
+    "desc": "True-wireless earbuds with a pocket-size charging case and 28 hours of total playtime.",
+    "img": "https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1606220588913-b3aacb4d2f46?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "6 × 5 × 2.5 cm (case)",
+      "Weight": "48 g with case",
+      "Material": "Matte polycarbonate",
+      "Compatibility": "Bluetooth 5.3",
+      "Country of Origin": "Assembled in Vietnam",
+      "Warranty": "1-Year Limited"
+    },
+    "rating": 4.4,
+    "reviews": 119
   },
   {
     "id": 13,
     "name": "Pebble Smart Watch",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 16490,
+    "salePrice": null,
     "stock": 21,
     "colors": [
       "#E8E6E1",
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "tech",
+      "gadgets",
+      "new-arrivals"
+    ],
+    "badge": "New",
+    "desc": "A quiet, round AMOLED face tracking sleep, steps and heart rate for seven days per charge.",
+    "img": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "42 mm case",
+      "Weight": "46 g",
+      "Material": "Aluminum, silicone strap",
+      "Compatibility": "iOS & Android",
+      "Country of Origin": "Assembled in China",
+      "Warranty": "1-Year Limited"
+    },
+    "rating": 4.6,
+    "reviews": 93
   },
   {
     "id": 14,
     "name": "Rosé Classic Watch",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 19990,
+    "salePrice": null,
     "stock": 9,
     "colors": [
       "#C9C2B4",
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "accessories",
+      "lifestyle",
+      "best-sellers"
+    ],
+    "badge": null,
+    "desc": "Slim rose-gold case on a woven strap — the dressy one you'll reach for every day.",
+    "img": "https://images.unsplash.com/photo-1524592094714-0f0654e20314?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1524592094714-0f0654e20314?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "38 mm case",
+      "Weight": "42 g",
+      "Material": "Stainless steel, sapphire glass",
+      "Compatibility": "Quartz movement",
+      "Country of Origin": "Assembled in Japan",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.7,
+    "reviews": 71
   },
   {
     "id": 15,
     "name": "Potting Trowel",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 2490,
+    "salePrice": null,
     "stock": 48,
     "colors": [
       "#8A8A8A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "lifestyle",
+      "new-arrivals"
+    ],
+    "badge": "New",
+    "desc": "A forged, teal-enamelled trowel with a deep scoop and a comfortable grip — for balcony pots and window boxes.",
+    "img": "https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "31 × 8 × 5 cm",
+      "Weight": "240 g",
+      "Material": "Forged steel, powder-coat enamel",
+      "Compatibility": "Fits most pots & planters",
+      "Country of Origin": "Made in Germany",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.5,
+    "reviews": 64
   },
   {
     "id": 16,
     "name": "Glide Wireless Mouse",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 3990,
+    "salePrice": null,
     "stock": 70,
     "colors": [
       "#0A0A0A",
       "#8A8A8A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "desk-setup",
+      "gadgets",
+      "best-sellers"
+    ],
+    "badge": null,
+    "desc": "Whisper-quiet clicks, a sculpted palm shape, and three months on a single charge.",
+    "img": "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "11 × 6.5 × 3.8 cm",
+      "Weight": "92 g",
+      "Material": "Soft-touch ABS",
+      "Compatibility": "Bluetooth 5.1 / 2.4 GHz",
+      "Country of Origin": "Assembled in China",
+      "Warranty": "1-Year Limited"
+    },
+    "rating": 4.4,
+    "reviews": 138
   },
   {
     "id": 17,
     "name": "Dot Grid Notebook",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 1490,
+    "salePrice": null,
     "stock": 120,
     "colors": [
       "#0A0A0A",
       "#E8E6E1"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "desk-setup",
+      "lifestyle"
+    ],
+    "badge": null,
+    "desc": "Lay-flat binding and 120 gsm ivory paper that takes fountain pen without bleeding.",
+    "img": "https://images.unsplash.com/photo-1531346878377-a5be20888e57?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1531346878377-a5be20888e57?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "21 × 14.8 cm",
+      "Weight": "310 g",
+      "Material": "120 gsm ivory paper, cloth cover",
+      "Compatibility": "A5, 160 pages",
+      "Country of Origin": "Made in Italy",
+      "Warranty": "Satisfaction Guarantee"
+    },
+    "rating": 4.7,
+    "reviews": 205
   },
   {
     "id": 18,
     "name": "Arc Task Lamp",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 9290,
+    "salePrice": null,
     "stock": 33,
     "colors": [
       "#0A0A0A",
       "#8A8A8A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "desk-setup",
+      "room-decor"
+    ],
+    "badge": null,
+    "desc": "A counterweighted steel arm that holds any angle, with a warm, glare-free LED head.",
+    "img": "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "62 cm reach, 20 cm base",
+      "Weight": "1.4 kg",
+      "Material": "Powder-coated steel",
+      "Compatibility": "100–240V, E27 LED included",
+      "Country of Origin": "Assembled in Taiwan",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.6,
+    "reviews": 88
   },
   {
     "id": 19,
     "name": "Cluster Pendant Light",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 15490,
+    "salePrice": null,
     "stock": 12,
     "colors": [
       "#C9C2B4",
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "lifestyle",
+      "new-arrivals"
+    ],
+    "badge": "New",
+    "desc": "Three glass-and-brass pendants on adjustable cords — instant atmosphere over a table or island.",
+    "img": "https://images.unsplash.com/photo-1507089947368-19c1da9775ae?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1507089947368-19c1da9775ae?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "Drop up to 120 cm, ⌀ 18 cm each",
+      "Weight": "2.1 kg",
+      "Material": "Brass, hand-blown glass",
+      "Compatibility": "E27, 100–240V",
+      "Country of Origin": "Handmade in Portugal",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.8,
+    "reviews": 47
   },
   {
     "id": 20,
     "name": "Teal Dome Pendant",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 7990,
+    "salePrice": null,
     "stock": 25,
     "colors": [
       "#8A8A8A",
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor"
+    ],
+    "badge": null,
+    "desc": "A bold enamel dome that throws a soft pool of light and a good dose of colour.",
+    "img": "https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "⌀ 32 cm, drop up to 100 cm",
+      "Weight": "1.3 kg",
+      "Material": "Enameled steel",
+      "Compatibility": "E27, 100–240V",
+      "Country of Origin": "Assembled in Poland",
+      "Warranty": "1-Year Limited"
+    },
+    "rating": 4.4,
+    "reviews": 39
   },
   {
     "id": 21,
     "name": "Cone Pendant Lamp",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 5990,
+    "salePrice": null,
     "stock": 40,
     "colors": [
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "best-sellers"
+    ],
+    "badge": null,
+    "desc": "A minimalist matte-black cone with a bright inner shade, sized for hallways and reading corners.",
+    "img": "https://images.unsplash.com/photo-1565814329452-e1efa11c5b89?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1565814329452-e1efa11c5b89?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "⌀ 25 cm, drop up to 110 cm",
+      "Weight": "0.9 kg",
+      "Material": "Powder-coated steel",
+      "Compatibility": "E27, 100–240V",
+      "Country of Origin": "Assembled in China",
+      "Warranty": "1-Year Limited"
+    },
+    "rating": 4.5,
+    "reviews": 58
   },
   {
     "id": 22,
     "name": "Slate Vase Trio",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 6890,
+    "salePrice": null,
     "stock": 29,
     "colors": [
       "#8A8A8A",
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "lifestyle"
+    ],
+    "badge": null,
+    "desc": "Three matte stoneware vases in graduated heights — arrange together or scatter across a room.",
+    "img": "https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "Tallest 28 cm",
+      "Weight": "1.6 kg (set)",
+      "Material": "Matte stoneware",
+      "Compatibility": "—",
+      "Country of Origin": "Handmade in Portugal",
+      "Warranty": "30-Day Quality Guarantee"
+    },
+    "rating": 4.7,
+    "reviews": 73
   },
   {
     "id": 23,
     "name": "Mint Succulent Planter",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 2490,
+    "salePrice": null,
     "stock": 80,
     "colors": [
       "#E8E6E1",
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "lifestyle",
+      "trending"
+    ],
+    "badge": "Trending",
+    "desc": "A glazed mint pot with a drainage plug and saucer — comes ready for any small succulent.",
+    "img": "https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1485955900006-10f4d324d411?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "12 × 12 × 12 cm",
+      "Weight": "340 g",
+      "Material": "Glazed ceramic",
+      "Compatibility": "Drainage plug included",
+      "Country of Origin": "Handmade in Portugal",
+      "Warranty": "30-Day Quality Guarantee"
+    },
+    "rating": 4.6,
+    "reviews": 112
   },
   {
     "id": 24,
     "name": "Rattan Lounge Chair",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 32990,
+    "salePrice": null,
     "stock": 6,
     "colors": [
       "#C9C2B4",
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "lifestyle",
+      "new-arrivals"
+    ],
+    "badge": "New",
+    "desc": "A sculpted rattan frame with a deep cushion — the chair everyone ends up fighting over.",
+    "img": "https://images.unsplash.com/photo-1519947486511-46149fa0a254?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1519947486511-46149fa0a254?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "72 × 70 × 78 cm",
+      "Weight": "6.8 kg",
+      "Material": "Natural rattan, solid ash",
+      "Compatibility": "Cushion included",
+      "Country of Origin": "Handwoven in Indonesia",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.8,
+    "reviews": 36
   },
   {
     "id": 25,
     "name": "Moss Velvet Sofa",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 74990,
+    "salePrice": null,
     "stock": 3,
     "colors": [
       "#4F6B52"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "lifestyle",
+      "best-sellers"
+    ],
+    "badge": null,
+    "desc": "A deep three-seater in dense performance velvet, on solid beech legs.",
+    "img": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "210 × 90 × 80 cm",
+      "Weight": "48 kg",
+      "Material": "Performance velvet, beech frame",
+      "Compatibility": "Seats 3",
+      "Country of Origin": "Made in Poland",
+      "Warranty": "3-Year Limited"
+    },
+    "rating": 4.9,
+    "reviews": 22
   },
   {
     "id": 26,
     "name": "Sand Leather Sofa",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 89990,
+    "salePrice": null,
     "stock": 2,
     "colors": [
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "lifestyle"
+    ],
+    "badge": null,
+    "desc": "Full-grain aniline leather that darkens and softens with age — the last sofa you'll buy.",
+    "img": "https://images.unsplash.com/photo-1578500494198-246f612d3b3d?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1578500494198-246f612d3b3d?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "220 × 95 × 82 cm",
+      "Weight": "55 kg",
+      "Material": "Full-grain leather, oak frame",
+      "Compatibility": "Seats 3",
+      "Country of Origin": "Made in Italy",
+      "Warranty": "5-Year Limited"
+    },
+    "rating": 4.9,
+    "reviews": 18
   },
   {
     "id": 27,
     "name": "Mustard Armchair",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 28990,
+    "salePrice": null,
     "stock": 8,
     "colors": [
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "trending"
+    ],
+    "badge": "Trending",
+    "desc": "A compact armchair in saturated mustard fabric that carries a whole corner on its own.",
+    "img": "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "74 × 78 × 80 cm",
+      "Weight": "11 kg",
+      "Material": "Textured weave, solid oak",
+      "Compatibility": "Seats 1",
+      "Country of Origin": "Made in Denmark",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.7,
+    "reviews": 41
   },
   {
     "id": 28,
     "name": "Pale Blue Stool",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 4290,
+    "salePrice": null,
     "stock": 34,
     "colors": [
       "#E8E6E1"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor"
+    ],
+    "badge": null,
+    "desc": "A simple, stackable stool in a powdery blue lacquer — side table, seat or plant stand.",
+    "img": "https://images.unsplash.com/photo-1503602642458-232111445657?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1503602642458-232111445657?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "32 × 32 × 46 cm",
+      "Weight": "2.4 kg",
+      "Material": "Lacquered birch",
+      "Compatibility": "Max load 120 kg",
+      "Country of Origin": "Made in Latvia",
+      "Warranty": "1-Year Limited"
+    },
+    "rating": 4.3,
+    "reviews": 49
   },
   {
     "id": 29,
     "name": "Oak Shoe Cabinet",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 18990,
+    "salePrice": null,
     "stock": 10,
     "colors": [
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor"
+    ],
+    "badge": null,
+    "desc": "Slim-profile storage in warm oak veneer, with tilt-out shelves for twelve pairs.",
+    "img": "https://images.unsplash.com/photo-1595428774223-ef52624120d2?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1595428774223-ef52624120d2?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "80 × 24 × 120 cm",
+      "Weight": "22 kg",
+      "Material": "Oak veneer, steel hardware",
+      "Compatibility": "Holds 12 pairs",
+      "Country of Origin": "Made in Germany",
+      "Warranty": "2-Year Limited"
+    },
+    "rating": 4.6,
+    "reviews": 27
   },
   {
     "id": 30,
     "name": "Sunburst Mirror Duo",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 8490,
+    "salePrice": null,
     "stock": 17,
     "colors": [
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "room-decor",
+      "new-arrivals"
+    ],
+    "badge": "New",
+    "desc": "Two round mirrors in a woven rattan sunburst frame, made to hang as a pair.",
+    "img": "https://images.unsplash.com/photo-1631679706909-1844bbd07221?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1631679706909-1844bbd07221?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "⌀ 45 cm and ⌀ 30 cm",
+      "Weight": "1.8 kg (pair)",
+      "Material": "Rattan, mirror glass",
+      "Compatibility": "Wall hooks included",
+      "Country of Origin": "Handwoven in Indonesia",
+      "Warranty": "30-Day Quality Guarantee"
+    },
+    "rating": 4.5,
+    "reviews": 31
   },
   {
     "id": 31,
     "name": "Cloud Ceramic Mug",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 1890,
+    "salePrice": null,
     "stock": 150,
     "colors": [
       "#E8E6E1",
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "lifestyle",
+      "best-sellers"
+    ],
+    "badge": null,
+    "desc": "A generous 350 ml mug in thick matte porcelain with a handle your fingers actually fit.",
+    "img": "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "9 × 12 × 9.5 cm",
+      "Weight": "360 g",
+      "Material": "Matte porcelain",
+      "Compatibility": "Dishwasher & microwave safe",
+      "Country of Origin": "Made in Portugal",
+      "Warranty": "30-Day Quality Guarantee"
+    },
+    "rating": 4.8,
+    "reviews": 264
   },
   {
     "id": 32,
     "name": "Brew Cup Set",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 3290,
+    "salePrice": null,
     "stock": 45,
     "colors": [
       "#E8E6E1",
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "lifestyle",
+      "new-arrivals"
+    ],
+    "badge": "New",
+    "desc": "Set of four double-walled cups that keep coffee hot and the outside cool to the touch.",
+    "img": "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "⌀ 8 × 9 cm each",
+      "Weight": "900 g (set of 4)",
+      "Material": "Borosilicate glass",
+      "Compatibility": "Dishwasher safe",
+      "Country of Origin": "Made in Germany",
+      "Warranty": "1-Year Limited"
+    },
+    "rating": 4.6,
+    "reviews": 98
   },
   {
     "id": 33,
     "name": "Lavender Hand Cream",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 1290,
+    "salePrice": null,
     "stock": 90,
     "colors": [
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "lifestyle",
+      "best-sellers"
+    ],
+    "badge": null,
+    "desc": "A non-greasy, fast-absorbing hand cream with shea butter and a calm lavender scent.",
+    "img": "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1556228720-195a672e8a03?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "12 × 4 × 3 cm",
+      "Weight": "75 ml",
+      "Material": "Shea butter, lavender oil",
+      "Compatibility": "All skin types",
+      "Country of Origin": "Made in France",
+      "Warranty": "Use within 12 months"
+    },
+    "rating": 4.7,
+    "reviews": 156
   },
   {
     "id": 34,
     "name": "Botanical Skincare Set",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 7490,
+    "salePrice": null,
     "stock": 24,
     "colors": [
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "lifestyle",
+      "new-arrivals"
+    ],
+    "badge": "New",
+    "desc": "Cleanser, serum and moisturiser in amber glass — a three-step routine in one gift box.",
+    "img": "https://images.unsplash.com/photo-1612817288484-6f916006741a?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1612817288484-6f916006741a?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "22 × 14 × 8 cm (box)",
+      "Weight": "540 g",
+      "Material": "Plant-based formulas, amber glass",
+      "Compatibility": "All skin types",
+      "Country of Origin": "Made in South Korea",
+      "Warranty": "Use within 12 months"
+    },
+    "rating": 4.8,
+    "reviews": 82
   },
   {
     "id": 35,
     "name": "Blush Makeup Set",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 5290,
+    "salePrice": null,
     "stock": 31,
     "colors": [
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "lifestyle",
+      "trending"
+    ],
+    "badge": "Trending",
+    "desc": "A soft-focus neutral palette: lip, cheek and brush in one travel-size pouch.",
+    "img": "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "20 × 12 × 4 cm",
+      "Weight": "320 g",
+      "Material": "Mineral pigments, vegan brushes",
+      "Compatibility": "Suitable for all skin tones",
+      "Country of Origin": "Made in Italy",
+      "Warranty": "Use within 24 months"
+    },
+    "rating": 4.4,
+    "reviews": 67
   },
   {
     "id": 36,
     "name": "Frame Sunglasses",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 4890,
+    "salePrice": null,
     "stock": 52,
     "colors": [
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "accessories",
+      "lifestyle"
+    ],
+    "badge": null,
+    "desc": "Classic acetate frames with UV400 polarised lenses and a hard travel case.",
+    "img": "https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1572635196237-14b3f281503f?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "14.5 cm width",
+      "Weight": "32 g",
+      "Material": "Acetate, polarised glass",
+      "Compatibility": "UV400",
+      "Country of Origin": "Made in Italy",
+      "Warranty": "1-Year Craftsmanship"
+    },
+    "rating": 4.5,
+    "reviews": 102
   },
   {
     "id": 37,
     "name": "Everyday Tee",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 1990,
+    "salePrice": null,
     "stock": 200,
     "colors": [
       "#E8E6E1",
       "#0A0A0A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "accessories",
+      "lifestyle",
+      "best-sellers"
+    ],
+    "badge": null,
+    "desc": "Heavyweight 240 gsm organic cotton with a relaxed cut that gets better every wash.",
+    "img": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "Sizes S – XXL",
+      "Weight": "240 g",
+      "Material": "100% organic cotton",
+      "Compatibility": "Machine wash cold",
+      "Country of Origin": "Made in Portugal",
+      "Warranty": "30-Day Quality Guarantee"
+    },
+    "rating": 4.6,
+    "reviews": 238
   },
   {
     "id": 38,
     "name": "Navy Daypack",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 6990,
+    "salePrice": null,
     "stock": 37,
     "colors": [
       "#0A0A0A",
       "#8A8A8A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "accessories",
+      "lifestyle",
+      "trending"
+    ],
+    "badge": "Trending",
+    "desc": "Water-resistant 20 L pack with a padded 15-inch laptop sleeve and hidden back pocket.",
+    "img": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "44 × 30 × 15 cm",
+      "Weight": "720 g",
+      "Material": "Recycled ripstop nylon",
+      "Compatibility": "Fits 15-inch laptops",
+      "Country of Origin": "Assembled in Vietnam",
+      "Warranty": "3-Year Limited"
+    },
+    "rating": 4.6,
+    "reviews": 91
   },
   {
     "id": 39,
     "name": "Crimson Handbag",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 11990,
+    "salePrice": null,
     "stock": 14,
     "colors": [
       "#0A0A0A",
       "#C9C2B4"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "accessories",
+      "new-arrivals"
+    ],
+    "badge": "New",
+    "desc": "A structured top-handle bag in grained leather, with a detachable strap and suede lining.",
+    "img": "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "26 × 11 × 19 cm",
+      "Weight": "640 g",
+      "Material": "Grained leather, suede lining",
+      "Compatibility": "Fits phone, wallet, keys",
+      "Country of Origin": "Handmade in Italy",
+      "Warranty": "1-Year Craftsmanship"
+    },
+    "rating": 4.7,
+    "reviews": 56
   },
   {
     "id": 40,
     "name": "Teal Derby Shoes",
+    "brand": "Aesthetic Lifestyle Touch",
     "price": 14990,
+    "salePrice": null,
     "stock": 11,
     "colors": [
       "#8A8A8A"
-    ]
+    ],
+    "sizes": [],
+    "tags": [
+      "accessories",
+      "lifestyle"
+    ],
+    "badge": null,
+    "desc": "Hand-finished suede derbies on a cushioned leather sole — dressy without the stiffness.",
+    "img": "https://images.unsplash.com/photo-1560343090-f0409e92791a?w=900&q=80&auto=format&fit=crop",
+    "gallery": [
+      "https://images.unsplash.com/photo-1560343090-f0409e92791a?w=900&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1000&q=80&auto=format&fit=crop",
+      "https://images.unsplash.com/photo-1519710164239-da123dc03ef4?w=1000&q=80&auto=format&fit=crop"
+    ],
+    "specs": {
+      "Dimensions": "EU 39 – 45",
+      "Weight": "780 g (pair)",
+      "Material": "Suede, leather sole",
+      "Compatibility": "—",
+      "Country of Origin": "Handmade in Portugal",
+      "Warranty": "1-Year Craftsmanship"
+    },
+    "rating": 4.5,
+    "reviews": 33
   }
 ]

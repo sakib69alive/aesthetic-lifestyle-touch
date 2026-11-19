@@ -8,12 +8,14 @@ const { customerRoutes, meRoutes } = require("./routes/customer");
 
 const { db } = require("./db");
 const { log } = require("./log");
+const { reviews } = require("./routes/reviews");
+const { customerData } = require("./routes/customer-data");
 const app = express();
 app.disable("x-powered-by");
 app.set("query parser", "simple");
 if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 app.locals.siteOrigin = new URL(process.env.SITE_BASE_URL || "http://localhost:5500").origin;
-app.use(cors({ origin: app.locals.siteOrigin, credentials: true, methods: ["GET", "POST", "PATCH"] }));
+app.use(cors({ origin: app.locals.siteOrigin, credentials: true, methods: ["GET", "POST", "PATCH", "DELETE"] }));
 app.use((req, res, next) => {
   res.set({
     "Cache-Control": "no-store",
@@ -49,8 +51,11 @@ function limit(max, windowMs){
 app.use("/api", limit(180, 60000));
 const createLimit = limit(15, 60000);
 app.post("/api/orders", createLimit);
+app.post("/api/me/reviews", limit(6, 60000));
+app.post("/api/reviews/:id/helpful", limit(30, 60000));
 app.post("/api/coupons/preview", limit(30, 60000));
 app.use("/api/contact", limit(5, 60000));
+app.post("/api/custom-requests", limit(5, 60000));
 app.use("/api/admin/login", limit(12, 15 * 60000));
 app.use("/api/payment/init", limit(15, 60000));
 const customerAuthLimit = limit(12, 15 * 60000);
@@ -61,7 +66,7 @@ app.use(express.urlencoded({ extended: false, limit: "16kb", parameterLimit: 40 
 app.use("/api/payment", paymentRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/customer", customerRoutes);
-app.use("/api", meRoutes, storeRoutes);
+app.use("/api", meRoutes, storeRoutes, reviews, customerData);
 app.get("/api/health", (req, res) => {
   try {
     db.prepare("SELECT id FROM orders LIMIT 1").get();

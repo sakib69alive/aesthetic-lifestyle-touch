@@ -84,3 +84,20 @@ Routine diagnostics are JSON lines with time, level and event. Order email failu
 ### Coupon preview
 
 POST /api/coupons/preview accepts code and subtotal (BDT, up to two decimal places). Use a credentialed request from the configured storefront origin for customer-specific coupons. The response includes ok, type, discountBDT for merchandise, and freeShipping. If a shipping coupon has a cap, the response also includes maxShippingDiscountBDT. Apply the lesser of the delivery charge and that cap in the preview. Coupon preview never uses up a redemption. Checkout validates the coupon again against its server-calculated subtotal and current availability. Preview requests are limited to 30 per IP per minute.
+
+## Catalog, reviews and customer data
+
+- GET /api/products returns the storefront product shape. The 40 bootstrap products come from products-data.js. Admin product create/update also accepts brand, img (HTTPS URL), gallery (up to 12 HTTPS URLs), desc, tags (up to 20 slugs), badge and specs (up to 24 string values). Inventory remains authoritative. Rating and review count come only from approved reviews, with zeroes when none are approved.
+- GET /api/products/:id/reviews returns approved reviews and helpful counts. Optional offset paginates in groups of 50. POST /api/me/reviews accepts productId, rating, text and optional photos (up to three HTTPS URLs). The customer needs a paid, delivered order with that product. Reviews start pending. POST /api/reviews/:id/helpful records one vote per account or one anonymous vote per UTC day and IP hash. The server stores photo URLs only.
+- GET /api/admin/reviews supports optional status and offset. PATCH /api/admin/reviews/:id accepts status (approved or rejected), optional pinned and reply. Use an empty reply to clear it. Render review text, author and reply as plain text.
+- GET and POST /api/me/addresses list and save up to ten addresses. PATCH and DELETE /api/me/addresses/:id update or delete an owned address. The fields match checkout, with label, name, phone and isDefault added. Name, street, division and district are required.
+- Signed-in POST /api/contact with credentials from the storefront origin attaches the ticket to that account. GET /api/me/tickets lists the account's tickets. Existing guest tickets are unlinked.
+- POST /api/custom-requests accepts name, email, description, budget and urgency (low, normal, high or urgent, case-insensitive). Signed-in requests are linked to their account and may omit name and email. GET /api/me/custom-requests lists account-owned requests. Admin GET /api/admin/custom-requests lists all requests. PATCH /api/admin/custom-requests/:id accepts status and optional quotation in BDT. Omit quotation to keep it, or set it to null to clear it. Status changes here record workflow progress and do not initiate payment.
+
+## Deploy with Docker or Render
+
+Build locally with docker build -t alt-store-api ./server. Supply environment settings outside the image and mount a writable volume at /var/data. Set DATABASE_PATH=/var/data/store.sqlite. The container runs as the non-root node user. If the mounted volume overrides the directory permissions, provision it for the container user (UID 1000 in this image) before running the API.
+
+In Render, create a Blueprint using server/render.yaml as the Blueprint path. It defines one paid web service and a persistent disk at /var/data. Set DATABASE_PATH to /var/data/store.sqlite, set SITE_BASE_URL and SERVER_BASE_URL to the actual HTTPS origins, then fill in admin, payment and mail settings as needed. Keep SSLCommerz in sandbox mode during verification and ensure the disk is writable by the container user. Use the existing backup script before migrations on a database containing real orders.
+
+Reference: https://render.com/docs/blueprint-spec and https://render.com/docs/disks

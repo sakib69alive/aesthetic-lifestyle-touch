@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: aesthetic-lifestyle-touch-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /api/health
+    disk:
+      name: store-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_PATH
+        sync: false
+      - key: SITE_BASE_URL
+        sync: false
+      - key: SERVER_BASE_URL
+        sync: false
+      - key: TRUST_PROXY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: SSLCOMMERZ_STORE_ID
+        sync: false
+      - key: SSLCOMMERZ_STORE_PASSWD
+        sync: false
+      - key: SSLCOMMERZ_IS_LIVE
+        sync: false
+      - key: RESET_EMAIL_WEBHOOK_URL
+        sync: false
+      - key: RESET_EMAIL_WEBHOOK_SECRET
+        sync: false

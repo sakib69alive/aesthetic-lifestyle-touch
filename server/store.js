@@ -1,6 +1,7 @@
 const { db } = require("./db");
 const { randomUUID, randomBytes, createHash } = require("node:crypto");
 const catalog = require("./products.json");
+const { readMetadata, editableMetadata, publicCatalogText } = require("./product-fields");
 const { notifyOrder } = require("./mail");
 const { checkoutSettings, wallets } = require("./checkout-settings");
 
@@ -36,6 +37,25 @@ db.exec(`
     colors TEXT NOT NULL,
     sizes TEXT NOT NULL,
     enabled INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE TABLE IF NOT EXISTS product_reviews (
+    id TEXT PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    customer_id TEXT NOT NULL REFERENCES customers(id),
+    rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+    text TEXT NOT NULL,
+    photos TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+    pinned INTEGER NOT NULL DEFAULT 0,
+    reply TEXT,
+    created_at INTEGER NOT NULL,
+    UNIQUE(product_id, customer_id)
+  );
+  CREATE INDEX IF NOT EXISTS reviews_product_status ON product_reviews(product_id,status);
+  CREATE TABLE IF NOT EXISTS review_votes (
+    review_id TEXT NOT NULL REFERENCES product_reviews(id),
+    voter TEXT NOT NULL,
+    PRIMARY KEY(review_id, voter)
   );
   CREATE TABLE IF NOT EXISTS coupon_redemptions (
     order_id TEXT PRIMARY KEY REFERENCES orders(id),
@@ -83,21 +103,32 @@ db.exec(`
 `);
 
 atomic(() => {
+  if (!db.prepare("PRAGMA table_info(products)").all().some(column => column.name === "metadata")){
+    db.exec("ALTER TABLE products ADD COLUMN metadata TEXT");
+  }
+  const seedMetadata = db.prepare("UPDATE products SET metadata = ? WHERE id = ? AND metadata IS NULL");
   const seedProduct = db.prepare("INSERT OR IGNORE INTO products(id,name,price,sale_price,colors,sizes) VALUES (?,?,?,?,?,?)");
   const seedStock = db.prepare("INSERT OR IGNORE INTO inventory VALUES (?, ?)");
   for (const item of catalog){
     seedProduct.run(item.id, item.name, Math.round(item.price * 100), item.salePrice == null ? null : Math.round(item.salePrice * 100),
       JSON.stringify(item.colors || []), JSON.stringify(item.sizes || []));
     seedStock.run(item.id, item.stock);
+    seedMetadata.run(JSON.stringify({ ...editableMetadata(item, requireInput, field), rating: item.rating, reviews: item.reviews }), item.id);
   }
 });
 
 function readProducts(includeDisabled = false){
-  return db.prepare("SELECT products.*, inventory.stock FROM products JOIN inventory ON product_id = id WHERE enabled = 1 OR ? ORDER BY id")
-    .all(Number(includeDisabled)).map(row => ({
+  return db.prepare(`SELECT p.*, inventory.stock, COALESCE(r.rating, 0) AS actual_rating, COALESCE(r.count, 0) AS actual_reviews
+    FROM products p JOIN inventory ON inventory.product_id = p.id
+    LEFT JOIN (SELECT product_id, ROUND(AVG(rating),1) AS rating, COUNT(*) AS count
+      FROM product_reviews WHERE status = 'approved' GROUP BY product_id) r ON r.product_id = p.id
+    WHERE p.enabled = 1 OR ? ORDER BY p.id`)
+    .all(Number(includeDisabled)).map(row => {
+    const product = {
       id: row.id, name: row.name, price: row.price / 100, salePrice: row.sale_price === null ? null : row.sale_price / 100,
-      colors: JSON.parse(row.colors), sizes: JSON.parse(row.sizes), stock: row.stock, enabled: Boolean(row.enabled),
-    }));
+      colors: JSON.parse(row.colors), sizes: JSON.parse(row.sizes), stock: row.stock, ...readMetadata(row), rating: row.actual_rating, reviews: row.actual_reviews, };
+    return includeDisabled ? { ...product, enabled: Boolean(row.enabled) } : publicCatalogText(product);
+  });
 }
 
 function atomic(work){
