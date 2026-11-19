@@ -382,3 +382,21 @@
 @media (prefers-reduced-motion: reduce){
   .cart-ship-fill{ transition: none !important; }
 }
+
+/* ================= CLOSED-DRAWER EDGE FIX =================
+   The closed drawer sits just off-screen, but its big shadow still bled into the page as a grey
+   strip along the edge. Closed = no shadow and not rendered; the shadow fades in with the slide. */
+#cart-drawer{
+  visibility: hidden;
+  box-shadow: none;
+  transition: transform 0.55s cubic-bezier(0.16,1,0.3,1), box-shadow 0.4s ease, visibility 0s linear 0.55s;
+}
+#cart-drawer.open{
+  visibility: visible;
+  box-shadow: -30px 0 80px -30px rgba(10,10,10,0.35);
+  transition: transform 0.55s cubic-bezier(0.16,1,0.3,1), box-shadow 0.4s ease 0.1s, visibility 0s;
+}
+@media (max-width: 767px){
+  #cart-drawer{ box-shadow: none; transition: transform 0.5s cubic-bezier(0.16,1,0.3,1), box-shadow 0.4s ease, visibility 0s linear 0.5s; }
+  #cart-drawer.open{ box-shadow: 0 -20px 60px -20px rgba(10,10,10,0.35); transition: transform 0.5s cubic-bezier(0.16,1,0.3,1), box-shadow 0.4s ease 0.1s, visibility 0s; }
+}

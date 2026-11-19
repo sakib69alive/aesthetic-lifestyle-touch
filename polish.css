@@ -7,3 +7,34 @@
 @media (prefers-reduced-motion: reduce){
   [data-reveal], [data-enter]{ transition: none; transform: none; opacity: 1; }
 }
+
+/* ================= SOFT EDGES ================= */
+/* Contained tinted panels (the beige "Luxury Desk Setup" band etc.) had square corners; round them like every card. */
+#co-root .co-section[class*="bg-"]{ border-radius: 28px; }
+@media (min-width: 768px){ #co-root .co-section[class*="bg-"]{ border-radius: 40px; } }
+
+/* ================= AURA (ambient background) =================
+   Two huge, very soft colour washes drifting slowly behind the page. Pure CSS: each is ONE
+   composited layer that only changes transform (no repaint, no JS, no blur filter), so it costs
+   almost nothing. Desktop only, switched off for reduced motion, and paused while the tab is hidden. */
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference){
+  body::before, body::after{
+    content: ""; position: fixed; z-index: -1; pointer-events: none;
+    width: 70vmax; height: 70vmax; border-radius: 50%;
+    will-change: transform; contain: strict;
+  }
+  body::before{
+    left: -22vmax; top: -30vmax;
+    background: radial-gradient(closest-side, rgba(201,194,180,0.34), rgba(201,194,180,0) 72%);
+    animation: alt-aura-a 32s ease-in-out infinite alternate;
+  }
+  body::after{
+    right: -24vmax; bottom: -34vmax;
+    background: radial-gradient(closest-side, rgba(160,176,168,0.20), rgba(160,176,168,0) 72%);
+    animation: alt-aura-b 40s ease-in-out infinite alternate;
+  }
+  :root[data-theme="dark"] body::before{ background: radial-gradient(closest-side, rgba(201,194,180,0.10), rgba(201,194,180,0) 72%); }
+  :root[data-theme="dark"] body::after{ background: radial-gradient(closest-side, rgba(120,140,160,0.10), rgba(120,140,160,0) 72%); }
+}
+@keyframes alt-aura-a{ from{ transform: translate3d(0,0,0) scale(1); } to{ transform: translate3d(9vmax,7vmax,0) scale(1.14); } }
+@keyframes alt-aura-b{ from{ transform: translate3d(0,0,0) scale(1.08); } to{ transform: translate3d(-8vmax,-6vmax,0) scale(0.96); } }
