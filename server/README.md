@@ -64,3 +64,19 @@ Set RESET_EMAIL_WEBHOOK_URL to your trusted HTTPS mail service and RESET_EMAIL_W
 - Send deliveryMethod pickup without shippingAddress for free pickup. COD and online checkout still work, as do account points. Orders return subtotal, discount, shipping, tax, pointsDiscount and total in BDT.
 - For manual transfer, send paymentMethod bkash, nagad or rocket and walletTransactionId. Display the configured merchant wallet number before the transfer. The API does not collect PINs or OTPs. Storefront status is pending-verification until the merchant reviews the transfer.
 - The admin order list contains wallet.reference, wallet.recipient and wallet.status. Before approving, match the provider, reference, destination and received amount against merchant wallet records. PATCH /api/admin/orders/:id/wallet-payment with status verified and amount in BDT to confirm it, or status rejected to cancel and restore the reservation. A verified receipt cannot be reused.
+
+## Admin reporting and ticket lifecycle
+
+- GET /api/admin/customers accepts offset and returns customers with id, name, email, orderCount and totalSpent. Order count includes every linked order. Total spent is the amount on orders currently marked paid, in BDT.
+- GET /api/admin/stats returns daily, lowStock and pendingPaymentCount. Daily contains the last 30 calendar days in Bangladesh time, including today. Orders are counted by placement day. Revenue uses the payment or COD delivery date and excludes refunded orders. Low stock lists enabled products with at most five units. Pending payment counts active unpaid orders, including COD and unreviewed wallet receipts.
+- PATCH /api/admin/tickets/:id takes a status of open or closed. New and pre-migration tickets default to open. The existing ticket list includes status.
+
+## Order notification webhook
+
+Order email shares RESET_EMAIL_WEBHOOK_URL and RESET_EMAIL_WEBHOOK_SECRET with password reset. Configure the receiver to keep handling the existing reset payload {to, resetUrl}. The same HTTPS endpoint receives order.created when checkout commits and order.status_changed for a committed payment, fulfillment update, refund or cancellation. Its JSON payload has type, to, orderId, status, paymentStatus, total and currency (BDT). Total is the order total. Responses outside 2xx produce a structured warning. Order email delivery is best-effort and runs independently of the order response. The API stores no email delivery queue.
+
+## Operations
+
+GET /api/health returns database up with 200 when the orders table is readable and database down with 503 when it is unavailable. From server/, run node backup.js <backup-folder> using the same DATABASE_PATH environment variable as the API. The script uses SQLite's online backup API and checks the copy before reporting success. Each completed copy resides at store.sqlite within a new alt-backup-* subdirectory. Use a private backup folder with restricted permissions. Treat the copy as sensitive customer data.
+
+Routine diagnostics are JSON lines with time, level and event. Order email failures also name the event type. Logs omit customer identifiers, addresses, request bodies, token-bearing URLs and secrets.

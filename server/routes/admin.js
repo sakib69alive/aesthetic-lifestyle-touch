@@ -5,6 +5,7 @@ const { db } = require("../db");
 const { atomic, requireInput, field, email, token, restockOrder, readProducts, releaseOrderBenefits, awardDelivery } = require("../store");
 
 const { checkoutSettings, saveCheckoutSettings, wallets } = require("../checkout-settings");
+const { notifyOrder } = require("../mail");
 const router = express.Router();
 const derive = promisify(argon2);
 const cookie = "alt_admin";
@@ -108,6 +109,51 @@ router.get("/tickets", (req, res) => {
   return res.json({ ok: true, tickets });
 });
 
+router.patch("/tickets/:id", requireOrigin, (req, res) => {
+  const status = req.body?.status;
+  requireInput(["open", "closed"].includes(status), "Invalid ticket status.");
+  const changed = db.prepare("UPDATE tickets SET status = ? WHERE id = ?").run(status, req.params.id);
+  requireInput(changed.changes === 1, "Ticket not found.", 404);
+  res.json({ ok: true, status });
+});
+
+router.get("/customers", (req, res) => {
+  const offset = Number(req.query.offset ?? 0);
+  requireInput(Number.isSafeInteger(offset) && offset >= 0, "Invalid offset.");
+  const customers = db.prepare(`SELECT c.id, c.name, c.email, COUNT(o.id) AS orderCount,
+      COALESCE(SUM(CASE WHEN o.payment_status = 'paid' THEN o.total_minor ELSE 0 END), 0) / 100.0 AS totalSpent
+    FROM customers c LEFT JOIN customer_orders co ON co.customer_id = c.id
+    LEFT JOIN orders o ON o.id = co.order_id
+    GROUP BY c.id ORDER BY c.name, c.id LIMIT 100 OFFSET ?`).all(offset);
+  res.json({ ok: true, customers });
+});
+
+router.get("/stats", (req, res) => {
+  const daily = db.prepare(`WITH RECURSIVE days(day) AS (
+      SELECT date('now', '+6 hours', '-29 days')
+      UNION ALL SELECT date(day, '+1 day') FROM days WHERE day < date('now','+6 hours')
+    ), volumes AS (
+      SELECT date(created_at / 1000, 'unixepoch', '+6 hours') AS day, COUNT(*) AS orders
+      FROM orders WHERE created_at >= unixepoch('now','+6 hours','start of day','-29 days','-6 hours') * 1000
+      GROUP BY day
+    ), paid AS (
+      SELECT date(COALESCE(t.updated_at, w.reviewed_at, d.delivered_at, o.created_at) / 1000,
+        'unixepoch', '+6 hours') AS day, SUM(o.total_minor) AS minor
+      FROM orders o LEFT JOIN order_payments p ON p.order_id = o.id
+      LEFT JOIN transactions t ON t.tran_id = p.tran_id
+      LEFT JOIN wallet_payments w ON w.order_id = o.id
+      LEFT JOIN delivery_receipts d ON d.order_id = o.id
+      WHERE o.payment_status = 'paid' GROUP BY day
+    )
+    SELECT days.day AS date, COALESCE(volumes.orders, 0) AS orders, COALESCE(paid.minor, 0) / 100.0 AS revenue
+    FROM days LEFT JOIN volumes USING(day) LEFT JOIN paid USING(day) ORDER BY days.day`).all();
+  const lowStock = db.prepare(`SELECT p.id, p.name, i.stock FROM products p JOIN inventory i ON i.product_id = p.id
+    WHERE p.enabled = 1 AND i.stock <= 5 ORDER BY i.stock, p.id`).all();
+  const { count: pendingPaymentCount } = db.prepare(`SELECT COUNT(*) AS count FROM orders
+    WHERE payment_status = 'unpaid' AND status NOT IN ('cancelled','delivered','returned')`).get();
+  res.json({ ok: true, daily, lowStock, pendingPaymentCount });
+});
+
 const progression = {
   pending: ["confirmed", "cancelled"],
   confirmed: ["packed", "cancelled"],
@@ -119,10 +165,10 @@ const progression = {
 
 router.patch("/orders/:id/status", requireOrigin, (req, res) => {
   const status = field(req.body?.status, 32, "order status");
-  atomic(() => {
+  const changed = atomic(() => {
     const order = db.prepare("SELECT * FROM orders WHERE id = ?").get(req.params.id);
     requireInput(order, "Order not found.", 404);
-    if (order.status === status) return;
+    if (order.status === status) return false;
     requireInput(progression[order.status]?.includes(status), "Invalid status transition.", 409);
     if (order.payment_method !== "cod" && order.payment_status !== "paid"){
       requireInput(status === "cancelled", "Payment must be resolved first.", 409);
@@ -147,7 +193,9 @@ router.patch("/orders/:id/status", requireOrigin, (req, res) => {
       }
     }
     db.prepare("UPDATE orders SET status = ? WHERE id = ?").run(status, order.id);
+    return true;
   });
+  if (changed) notifyOrder("order.status_changed", req.params.id);
   return res.json({ ok: true, status });
 });
 router.get("/payment-reconciliation", (req, res) => {
@@ -166,11 +214,11 @@ router.post("/payment-reconciliation/:tranId/refund", requireOrigin, (req, res) 
 
 router.post("/orders/:id/refund", requireOrigin, (req, res) => {
   const reference = field(req.body?.reference, 120, "refund reference");
-  atomic(() => {
+  const changed = atomic(() => {
     const order = db.prepare("SELECT * FROM orders WHERE id = ?").get(req.params.id);
     requireInput(order, "Order not found.", 404);
     const existing = db.prepare("SELECT reference FROM refunds WHERE order_id = ?").get(order.id);
-    if (existing?.reference === reference) return;
+    if (existing?.reference === reference) return false;
     requireInput(order.payment_status === "paid" && ["returned", "confirmed", "packed"].includes(order.status), "Order cannot be refunded.", 409);
     const inserted = db.prepare("INSERT OR IGNORE INTO refunds VALUES (?,?,?,?)").run(order.id, order.total_minor, reference, Date.now());
     requireInput(inserted.changes === 1, "Refund reference already used.", 409);
@@ -178,7 +226,9 @@ router.post("/orders/:id/refund", requireOrigin, (req, res) => {
     if (next === "cancelled") restockOrder(order.id);
     releaseOrderBenefits(order.id);
     db.prepare("UPDATE orders SET status = ?, payment_status = 'refunded' WHERE id = ?").run(next, order.id);
+    return true;
   });
+  if (changed) notifyOrder("order.status_changed", req.params.id);
   res.json({ ok: true, paymentStatus: "refunded" });
 });
 
@@ -301,9 +351,11 @@ router.patch("/orders/:id/wallet-payment", requireOrigin, (req, res) => {
     const paymentStatus = next === "verified" ? "paid" : "unpaid";
     db.prepare("UPDATE wallet_payments SET status = ?, reviewed_at = ? WHERE order_id = ?").run(next, Date.now(), order.id);
     db.prepare("UPDATE orders SET status = ?, payment_status = ? WHERE id = ?").run(status, paymentStatus, order.id);
-    return { status, paymentStatus };
+    return { status, paymentStatus, changed: true };
   });
-  res.json({ ok: true, ...result });
+  const { changed, ...payment } = result;
+  if (changed) notifyOrder("order.status_changed", req.params.id);
+  res.json({ ok: true, ...payment });
 });
 
 function productFields(body, current){

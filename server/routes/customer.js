@@ -9,11 +9,8 @@ const meRoutes = express.Router();
 const derive = promisify(argon2);
 const sessionMs = 7 * 24 * 60 * 60 * 1000;
 const cookie = { httpOnly: true, secure: true, sameSite: "strict", path: "/api" };
-const resetUrl = process.env.RESET_EMAIL_WEBHOOK_URL;
-const resetSecret = process.env.RESET_EMAIL_WEBHOOK_SECRET;
-if (resetUrl && (!resetSecret || new URL(resetUrl).protocol !== "https:")){
-  throw new Error("Password reset mail requires an HTTPS webhook and a bearer secret.");
-}
+const { mailEnabled, sendEmail } = require("../mail");
+const { log } = require("../log");
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS customers (
@@ -114,21 +111,16 @@ router.post("/logout", requireOrigin, (req, res) => {
 
 async function sendReset(address, url, digestValue){
   try {
-    const response = await fetch(resetUrl, {
-      method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
-      headers: { authorization: "Bearer " + resetSecret, "content-type": "application/json" },
-      body: JSON.stringify({ to: address, resetUrl: url }),
-    });
-    if (!response.ok) throw new Error("Email delivery failed.");
+    await sendEmail({ to: address, resetUrl: url });
   } catch {
     db.prepare("DELETE FROM password_resets WHERE token_hash = ?").run(digestValue);
-    console.error("Password reset email delivery failed.");
+    log("warn", "password_reset_email_failed");
   }
 }
 
 router.post("/password-reset", requireOrigin, (req, res) => {
   const address = email(req.body?.email);
-  if (!resetUrl) return res.status(503).json({ ok: false, error: "Password reset email is unavailable." });
+  if (!mailEnabled) return res.status(503).json({ ok: false, error: "Password reset email is unavailable." });
   const user = db.prepare("SELECT id FROM customers WHERE email = ?").get(address);
   const now = Date.now();
   db.prepare("DELETE FROM password_resets WHERE expires_at <= ?").run(now);
@@ -139,7 +131,7 @@ router.post("/password-reset", requireOrigin, (req, res) => {
     db.prepare("INSERT INTO password_resets VALUES (?,?,?)").run(digestValue, user.id, now + 20 * 60000);
     const url = new URL("/account.html", req.app.locals.siteOrigin);
     url.hash = new URLSearchParams({ reset_token: raw });
-    void sendReset(address, url.href, digestValue).catch(() => console.error("Could not clean up password reset."));
+    void sendReset(address, url.href, digestValue).catch(() => log("error", "password_reset_cleanup_failed"));
   }
   return res.status(202).json({ ok: true });
 });

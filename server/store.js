@@ -1,6 +1,7 @@
 const { db } = require("./db");
 const { randomUUID, randomBytes, createHash } = require("node:crypto");
 const catalog = require("./products.json");
+const { notifyOrder } = require("./mail");
 const { checkoutSettings, wallets } = require("./checkout-settings");
 
 db.exec(`
@@ -155,7 +156,7 @@ function awardDelivery(order){
 }
 
 function expireOnlineOrders(now = Date.now()){
-  return atomic(() => {
+  const orders = atomic(() => {
     const expired = db.prepare(`UPDATE orders SET status = 'cancelled' WHERE payment_method = 'online'
       AND payment_status = 'unpaid' AND status = 'pending' AND created_at <= ? RETURNING id`).all(now - onlineExpiryMs);
     for (const { id } of expired){
@@ -163,8 +164,10 @@ function expireOnlineOrders(now = Date.now()){
       restockOrder(id);
       releaseOrderBenefits(id);
     }
-    return expired.length;
+    return expired;
   });
+  for (const { id } of orders) notifyOrder("order.status_changed", id);
+  return orders.length;
 }
 
 function requireInput(condition, message, status = 400){

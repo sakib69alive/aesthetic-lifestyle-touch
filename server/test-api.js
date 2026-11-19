@@ -16,10 +16,15 @@ const tag = argon2Sync("argon2id", {
 });
 process.env.ADMIN_PASSWORD_HASH = "argon2id:" + nonce.toString("hex") + ":" + tag.toString("hex");
 
-const { db, getTransaction } = require("./db");
-const { createOrder, expireOnlineOrders, readProducts, loyaltyBalance } = require("./store");
 process.env.RESET_EMAIL_WEBHOOK_URL = "https://mail.example.test/reset";
 process.env.RESET_EMAIL_WEBHOOK_SECRET = randomBytes(32).toString("hex");
+const { db, getTransaction } = require("./db");
+const { createOrder, expireOnlineOrders, readProducts, loyaltyBalance } = require("./store");
+const mailUrl = process.env.RESET_EMAIL_WEBHOOK_URL;
+global.fetch = async url => {
+  if (url === mailUrl) return new Response(null, { status: 202 });
+  throw new Error("Unexpected external fetch");
+};
 const { customerRoutes, meRoutes } = require("./routes/customer");
 const payment = require("./routes/payment");
 const admin = require("./routes/admin");
@@ -73,6 +78,7 @@ test("only the verified payment settles its order once", async context => {
   context.after(() => { global.fetch = originalFetch; });
   let available = false;
   global.fetch = async (url, options) => {
+    if (url === mailUrl) return originalFetch(url);
     if (url.includes("/gwprocess/")){
       gatewayRequest = options.body;
       return Response.json({ status: "SUCCESS", GatewayPageURL: "https://sandbox.sslcommerz.com/pay" });
@@ -142,7 +148,7 @@ test("failed gateway initialization releases its binding and expiry restores sto
   assert.equal(expireOnlineOrders(), 0);
   assert.equal(binding(), undefined);
   assert.equal(count(), before);
-  global.fetch = async () => Response.json({ status: "VALID", tran_id: late, amount: order.total.toFixed(2), currency: "BDT" });
+  global.fetch = async url => url === mailUrl ? originalFetch(url) : Response.json({ status: "VALID", tran_id: late, amount: order.total.toFixed(2), currency: "BDT" });
   assert.equal((await invoke(payment, "/ipn", "post", { tran_id: late, val_id: "late-test" })).statusCode, 200);
   assert.equal(db.prepare("SELECT reason FROM payment_reconciliation WHERE tran_id = ?").get(late).reason, "cancelled_order");
   assert.equal(db.prepare("SELECT status FROM orders WHERE id = ?").get(order.orderId).status, "cancelled");
@@ -255,5 +261,88 @@ test("checkout uses administered rates, offers address-free pickup and verifies 
     const result = await invoke(admin, "/orders/:id/wallet-payment", "patch", { status: "rejected" }, { id: failed.orderId });
     assert.equal(result.data.status, "cancelled");
     assert.equal(stock(), before);
+  }
+});
+
+test("admin reporting exposes safe customer fields, 30 daily buckets and ticket status", async () => {
+  const store = require("./routes/store");
+  const created = await invoke(store, "/contact", "post",
+    { name: "Fixture", email: "fixture@example.test", subject: "Delivery", message: "Test message" });
+  const id = created.data.ticketId;
+  const getTicket = async () => (await invoke(admin, "/tickets", "get")).data.tickets.find(ticket => ticket.id === id);
+  assert.equal((await getTicket()).status, "open");
+  await invoke(admin, "/tickets/:id", "patch", { status: "closed" }, { id });
+  assert.equal((await getTicket()).status, "closed");
+  await assert.rejects(invoke(admin, "/tickets/:id", "patch", { status: "invalid" }, { id }), { status: 400 });
+
+  const customers = (await invoke(admin, "/customers", "get")).data.customers;
+  const customer = customers.find(item => item.email === "fixture-customer@example.test");
+  assert.deepEqual(Object.keys(customer).sort(), ["email", "id", "name", "orderCount", "totalSpent"]);
+  assert.ok(customer.orderCount >= 2);
+  const stats = (await invoke(admin, "/stats", "get")).data;
+  assert.equal(stats.daily.length, 30);
+  assert.ok(stats.daily.at(-1).orders > 0);
+  assert.ok(stats.daily.at(-1).revenue > 0);
+  assert.ok(stats.lowStock.every(product => product.stock <= 5));
+  assert.ok(stats.pendingPaymentCount >= 0);
+});
+
+test("order emails report committed changes and webhook failure does not break checkout", async context => {
+  const store = require("./routes/store");
+  const messages = [];
+  const originalFetch = global.fetch;
+  context.after(() => { global.fetch = originalFetch; });
+  let fail = false;
+  global.fetch = async (url, options) => {
+    assert.equal(url, mailUrl);
+    messages.push(JSON.parse(options.body));
+    return new Response(null, { status: fail ? 503 : 202 });
+  };
+  const request = { ...checkout, paymentMethod: "cod" };
+  const order = await invoke(store, "/orders", "post", request);
+  const orderId = order.data.orderId;
+  assert.deepEqual(messages[0], {
+    type: "order.created", to: checkout.customer.email, orderId, status: "pending",
+    paymentStatus: "unpaid", total: order.data.total, currency: "BDT",
+  });
+  await invoke(admin, "/orders/:id/status", "patch", { status: "confirmed" }, { id: orderId });
+  await invoke(admin, "/orders/:id/status", "patch", { status: "confirmed" }, { id: orderId });
+  assert.equal(messages.length, 2);
+  assert.equal(messages[1].type, "order.status_changed");
+  assert.equal(messages[1].status, "confirmed");
+  fail = true;
+  const failedMail = await invoke(store, "/orders", "post", request);
+  assert.equal(failedMail.statusCode, 201);
+  assert.equal(db.prepare("SELECT status FROM orders WHERE id = ?").get(failedMail.data.orderId).status, "pending");
+});
+
+test("health reads SQLite and online backup copies committed WAL data", async () => {
+  const app = require("./server");
+  const health = await invoke(app._router || app.router, "/api/health", "get");
+  assert.deepEqual(health.data, { ok: true, database: "up" });
+  const { DatabaseSync } = require("node:sqlite");
+  const { backupDatabase } = require("./backup");
+  const fs = require("node:fs/promises");
+  const os = require("node:os");
+  const path = require("node:path");
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), "alt-backup-test-"));
+  const sourcePath = path.join(folder, "source.sqlite");
+  const source = new DatabaseSync(sourcePath);
+  let destination;
+  try {
+    source.exec("PRAGMA journal_mode = WAL; CREATE TABLE checks (value INTEGER); INSERT INTO checks VALUES (42)");
+    destination = await backupDatabase(sourcePath, folder);
+    const copy = new DatabaseSync(destination, { readOnly: true });
+    try { assert.equal(copy.prepare("SELECT value FROM checks").get().value, 42); }
+    finally { copy.close(); }
+  } finally {
+    source.close();
+    if (destination){
+      const parent = path.dirname(destination);
+      for (const filename of await fs.readdir(parent)) await fs.unlink(path.join(parent, filename));
+      await fs.rmdir(parent);
+    }
+    for (const filename of await fs.readdir(folder)) await fs.unlink(path.join(folder, filename));
+    await fs.rmdir(folder);
   }
 });

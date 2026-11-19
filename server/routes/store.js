@@ -5,6 +5,7 @@ const { createOrder, field, email, hash, readProducts } = require("../store");
 
 const { currentCustomer } = require("./customer");
 const { checkoutSettings } = require("../checkout-settings");
+const { notifyOrder } = require("../mail");
 const router = express.Router();
 router.get("/checkout/settings", (req, res) => {
   const settings = checkoutSettings();
@@ -13,7 +14,9 @@ router.get("/checkout/settings", (req, res) => {
 router.get("/products", (req, res) => res.json({ ok: true, products: readProducts() }));
 router.post("/orders", (req, res) => {
   const customer = req.get("origin") === req.app.locals.siteOrigin ? currentCustomer(req) : null;
-  res.status(201).json(createOrder(req.body || {}, customer?.id));
+  const order = createOrder(req.body || {}, customer?.id);
+  notifyOrder("order.created", order.orderId);
+  res.status(201).json(order);
 });
 
 router.get("/orders/:id/status", (req, res) => {
@@ -28,7 +31,7 @@ router.get("/orders/:id/status", (req, res) => {
 router.post("/contact", (req, res) => {
   const body = req.body || {};
   const id = randomUUID();
-  db.prepare("INSERT INTO tickets VALUES (?,?,?,?,?,?)")
+  db.prepare("INSERT INTO tickets (id,name,email,subject,message,created_at) VALUES (?,?,?,?,?,?)")
     .run(id, field(body.name, 120, "name"), email(body.email), field(body.subject, 160, "subject"), field(body.message, 4000, "message"), Date.now());
   res.status(201).json({ ok: true, ticketId: id });
 });
