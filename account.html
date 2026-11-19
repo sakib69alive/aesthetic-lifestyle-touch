@@ -17,6 +17,7 @@
 
 <script src="config.js"></script>
 <script src="auth.js"></script>
+<script src="auth-api.js"></script>
 <script src="admin-auth.js"></script>
 <script src="theme.js"></script>
 <script src="loader.js"></script>
@@ -523,7 +524,7 @@ caPassword.addEventListener("input", () => {
   const segs = caPassword.closest(".float-field").querySelectorAll(".strength-seg");
   const colors = ["var(--alt-border)", "#B23B3B", "#B8863C", "#3F8F5F", "#0A0A0A"];
   segs.forEach((seg, i) => { seg.style.background = i < score ? colors[score] : "var(--alt-border)"; });
-  document.getElementById("strength-label").textContent = caPassword.value ? label : "Use 8+ characters with a mix of letters, numbers & symbols.";
+  document.getElementById("strength-label").textContent = caPassword.value ? label : "Use 12+ characters with a mix of letters, numbers & symbols.";
 });
 
 /* ================================================================
@@ -632,10 +633,16 @@ document.getElementById("resend-verify").addEventListener("click", () => showToa
    FORGOT / RESET PASSWORD
    ================================================================ */
 let resetIdentifier = null;
-document.getElementById("forgot-submit").addEventListener("click", () => {
+document.getElementById("forgot-submit").addEventListener("click", async () => {
   const identifier = document.getElementById("fp-identifier").value.trim();
   if (!identifier) return;
   resetIdentifier = identifier;
+  if (Auth.serverMode){
+    // Real flow: the server emails a one-time link. No on-page shortcut.
+    const sent = await Auth.requestPasswordReset(identifier);
+    if (!sent.ok){ showToast(sent.error); return; }
+    document.getElementById("forgot-continue").closest(".mt-4").style.display = "none";
+  }
   document.getElementById("forgot-sent").style.display = "block";
   document.getElementById("forgot-submit").closest(".space-y-4").style.display = "none";
 });
@@ -650,7 +657,8 @@ document.getElementById("reset-submit").addEventListener("click", async () => {
   showFormError("reset-error", "");
   const pw = document.getElementById("rp-password").value;
   const confirm = document.getElementById("rp-confirm").value;
-  if (pw.length < 8){ showFormError("reset-error", "Use at least 8 characters."); return; }
+  const minPw = Auth.serverMode ? 12 : 8;
+  if (pw.length < minPw){ showFormError("reset-error", "Use at least " + minPw + " characters."); return; }
   if (pw !== confirm){ showFormError("reset-error", "Passwords don't match."); return; }
 
   const result = await Auth.resetPassword(resetIdentifier, pw);
@@ -664,6 +672,13 @@ document.getElementById("reset-submit").addEventListener("click", async () => {
 /* ================================================================
    INIT
    ================================================================ */
+/* Arrived from the emailed reset link (#reset_token=…) */
+if (Auth.serverMode && Auth.resetTokenFromUrl()){
+  window.addEventListener("load", () => {
+    document.getElementById("reset-subtitle").textContent = "Choose a new password for your account.";
+    showPanel("reset");
+  });
+}
 window.addEventListener("load", () => {
   document.getElementById("auth-root").classList.add("settled");
   document.querySelectorAll("[data-enter]").forEach(el => el.classList.add("in"));
