@@ -32,6 +32,10 @@ Back up the SQLite file regularly.
 Edit `config.js`: set the production URL in `API_BASE_URL` (`"https://api.yourshop.com"`).
 Then deploy the static site (Netlify, from the repo as today). `_headers` is already included.
 
+## 3b. Search engines (needs the domain)
+- Add a `sitemap.xml` listing your public pages (Home, store, collections, about, contact, request-product, privacy, terms) with the real domain, and put `Sitemap: https://YOURDOMAIN/sitemap.xml` in `robots.txt`.
+- `404.html` is already served automatically by Netlify for unknown URLs.
+
 ## 4. Admin
 - Sign in at `/admin.html` with `ADMIN_EMAIL` + the password you hashed. Live Orders and Messages are the real data.
 - The old browser-only owner password in `admin-auth.js` is ignored once `API_BASE_URL` is set; you can also blank `ADMIN_OWNER_HASH` there.

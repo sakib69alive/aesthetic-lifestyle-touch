@@ -27,3 +27,33 @@ const ALT_API = {
     return { ok: res.ok && !!(data && data.ok), status: res.status, data: data || {} };
   },
 };
+
+/* ---------------- storage safety ----------------
+   localStorage is small (~5 MB per site). When it is full, a plain setItem() throws and can break a
+   page half-way. This keeps pages alive and tells the visitor, instead of failing silently. */
+(function(){
+  try {
+    const original = Storage.prototype.setItem;
+    let shown = false;
+    function notice(){
+      if (shown) return;
+      shown = true;
+      const show = () => {
+        const bar = document.createElement("div");
+        bar.setAttribute("role", "alert");
+        bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;padding:12px 16px;border-radius:12px;background:#0a0a0a;color:#fff;font:13px/1.4 Inter,system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3);";
+        bar.textContent = "Your browser's storage for this site is full, so some changes couldn't be saved. Clearing this site's data in your browser settings will fix it.";
+        bar.addEventListener("click", () => bar.remove());
+        document.body.appendChild(bar);
+      };
+      if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
+    }
+    Storage.prototype.setItem = function(key, value){
+      try { return original.call(this, key, value); }
+      catch (e) {
+        if (e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014)){ notice(); return; }
+        throw e;
+      }
+    };
+  } catch (e) { /* storage unavailable — nothing to wrap */ }
+})();

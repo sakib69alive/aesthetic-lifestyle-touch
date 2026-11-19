@@ -1,4 +1,8 @@
 User-agent: *
 Disallow: /admin.html
 Disallow: /cms.html
+Disallow: /account.html
+Disallow: /dashboard.html
+Disallow: /checkout.html
 Allow: /
+# After you buy a domain, add:  Sitemap: https://YOURDOMAIN/sitemap.xml

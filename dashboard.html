@@ -9,6 +9,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <title>My Account — Aesthetic Lifestyle Touch</title>
+<meta name="robots" content="noindex, nofollow">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1840,6 +1841,7 @@ function renderProfile(){
 document.getElementById("profile-avatar-input").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  if (file.size > 1.5 * 1024 * 1024){ showToast("Please choose a photo under 1.5 MB."); e.target.value = ""; return; }
   const reader = new FileReader();
   reader.onload = () => {
     Object.assign(currentUser, Auth.updateUser(currentUser.id, { avatar: reader.result }));
