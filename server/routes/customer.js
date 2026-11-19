@@ -175,10 +175,11 @@ meRoutes.get("/me/orders", (req, res) => {
   requireInput(customer, "Sign in required.", 401);
   const offset = Number(req.query.offset ?? 0);
   requireInput(Number.isSafeInteger(offset) && offset >= 0, "Invalid offset.");
-  const rows = db.prepare(`SELECT orders.* FROM customer_orders JOIN orders ON orders.id = order_id
+  const rows = db.prepare(`SELECT orders.*, w.status AS wallet_status FROM customer_orders JOIN orders ON orders.id = customer_orders.order_id
+    LEFT JOIN wallet_payments w ON w.order_id = orders.id
     WHERE customer_id = ? ORDER BY created_at DESC, orders.id LIMIT 100 OFFSET ?`).all(customer.id, offset);
   const orders = rows.map(row => ({ ...JSON.parse(row.details), orderId: row.id, status: row.status,
-    total: row.total_minor / 100, paymentMethod: row.payment_method, paymentStatus: row.payment_status, createdAt: row.created_at }));
+    total: row.total_minor / 100, paymentMethod: row.payment_method, paymentStatus: row.wallet_status === "pending" ? "pending-verification" : row.payment_status, createdAt: row.created_at }));
   res.json({ ok: true, orders });
 });
 

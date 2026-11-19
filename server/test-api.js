@@ -180,6 +180,11 @@ test("account checkout links orders, COD delivery settles once, and reset revoke
   }
   assert.equal(db.prepare("SELECT payment_status FROM orders WHERE id = ?").get(order.orderId).payment_status, "paid");
   assert.equal(loyaltyBalance(id), Math.floor(order.total / 100));
+  const redeemed = createOrder({ ...checkout, paymentMethod: "cod", points: 100 }, id);
+  assert.equal(redeemed.pointsDiscount, 100);
+  assert.equal(redeemed.total, order.total - 100);
+  await invoke(admin, "/orders/:id/status", "patch", { status: "cancelled" }, { id: redeemed.orderId });
+  assert.equal(loyaltyBalance(id), Math.floor(order.total / 100));
   await invoke(meRoutes, "/me/orders/:orderId/return", "post", { reason: "Fixture return" }, { orderId: order.orderId }, session);
   await invoke(admin, "/returns/:orderId", "patch", { status: "approved" }, { orderId: order.orderId });
   await invoke(admin, "/orders/:id/status", "patch", { status: "returned" }, { id: order.orderId });
@@ -210,4 +215,45 @@ test("account checkout links orders, COD delivery settles once, and reset revoke
   await assert.rejects(invoke(meRoutes, "/me/orders", "get", null, {}, session), { status: 401 });
   await assert.rejects(invoke(customerRoutes, "/password-reset/confirm", "post", { token: resetToken, password: newPassword }), { status: 400 });
   assert.equal((await invoke(customerRoutes, "/login", "post", { email: address, password: newPassword })).statusCode, 200);
+});
+
+test("checkout uses administered rates, offers address-free pickup and verifies wallet receipts", async () => {
+  const checkoutSettings = require("./checkout-settings").checkoutSettings;
+  const methods = checkoutSettings().deliveryMethods.map(method =>
+    method.id === "standard" ? { ...method, priceDhaka: 91 } : method);
+  await invoke(admin, "/checkout/settings", "patch", { deliveryMethods: methods,
+    freeShippingThreshold: null, walletNumbers: { bkash: "01700000000" } });
+
+  const courier = createOrder({ ...checkout, paymentMethod: "cod" });
+  assert.deepEqual(
+    { subtotal: courier.subtotal, discount: courier.discount, shipping: courier.shipping, tax: courier.tax, total: courier.total },
+    { subtotal: 20790, discount: 0, shipping: 91, tax: 1663.2, total: 22544.2 },
+  );
+
+  const wallet = { ...checkout, deliveryMethod: "pickup", shippingAddress: null,
+    paymentMethod: "bkash", walletTransactionId: "FixtureReceipt01" };
+  const order = createOrder(wallet);
+  assert.equal(order.shipping, 0);
+  assert.equal(order.paymentStatus, "pending-verification");
+  const store = require("./routes/store");
+  const list = await invoke(store, "/checkout/settings", "get");
+  assert.equal(list.data.settings.walletNumbers.bkash, "01700000000");
+  assert.throws(() => createOrder(wallet), { status: 409 });
+  const id = { id: order.orderId };
+  await assert.rejects(invoke(admin, "/orders/:id/status", "patch", { status: "confirmed" }, id), { status: 409 });
+  const review = (status, amount) => invoke(admin, "/orders/:id/wallet-payment", "patch", { status, amount }, id);
+  await assert.rejects(review("verified", 1), { status: 409 });
+  assert.equal((await review("verified", order.total)).data.paymentStatus, "paid");
+  assert.equal((await review("verified", order.total)).data.status, "confirmed");
+  assert.throws(() => createOrder(wallet), { status: 409 });
+
+  const stock = () => readProducts().find(product => product.id === 1).stock;
+  const before = stock();
+  const failed = createOrder({ ...wallet, walletTransactionId: "FixtureReceipt02" });
+  assert.equal(stock(), before - 1);
+  for (let i = 0; i < 2; i++){
+    const result = await invoke(admin, "/orders/:id/wallet-payment", "patch", { status: "rejected" }, { id: failed.orderId });
+    assert.equal(result.data.status, "cancelled");
+    assert.equal(stock(), before);
+  }
 });

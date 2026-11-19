@@ -1,6 +1,7 @@
 const { db } = require("./db");
 const { randomUUID, randomBytes, createHash } = require("node:crypto");
 const catalog = require("./products.json");
+const { checkoutSettings, wallets } = require("./checkout-settings");
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS delivery_receipts (
@@ -192,27 +193,38 @@ function hash(value){
 }
 
 function createOrder(body, customerId = null){
-  const { customer, shippingAddress, deliveryMethod, paymentMethod, couponCode, notes, items, points = 0 } = body;
+  const { customer, shippingAddress, deliveryMethod, paymentMethod, couponCode, notes, items, walletTransactionId, points = 0 } = body;
   const buyer = {
     name: field(customer?.name, 120, "customer name"),
     email: email(customer?.email),
     phone: field(customer?.phone, 24, "phone"),
   };
   requireInput(/^\+?[\d ()-]{7,24}$/.test(buyer.phone) && buyer.phone.replace(/\D/g, "").length >= 7, "Invalid phone.");
-  const address = {};
-  for (const key of ["division", "district", "upazila", "area", "street", "apartment", "postal"]){
-    address[key] = field(shippingAddress?.[key], 160, key, key === "apartment");
+  const methodId = field(deliveryMethod, 32, "delivery method");
+  const address = methodId === "pickup" ? null : {};
+  if (address){
+    for (const key of ["division", "district", "upazila", "area", "street", "apartment", "postal"]){
+      address[key] = field(shippingAddress?.[key], 160, key, key === "apartment");
+    }
   }
   const method = { "Cash on Delivery": "cod", "Online Payment": "online" };
+  requireInput(typeof paymentMethod === "string", "Invalid payment method.");
   const payment = Object.hasOwn(method, paymentMethod) ? method[paymentMethod] : paymentMethod;
-  requireInput(["cod", "online"].includes(payment), "Invalid payment method.");
-  requireInput(["standard", "express"].includes(deliveryMethod), "Invalid delivery method.");
+  requireInput(["cod", "online", ...wallets].includes(payment), "Invalid payment method.");
+  const isWallet = wallets.includes(payment);
+  const reference = isWallet ? field(walletTransactionId, 40, "wallet transaction ID").toUpperCase() : null;
+  requireInput(!isWallet || /^[A-Z0-9]{6,40}$/.test(reference), "Invalid wallet transaction ID.");
   const coupon = field(couponCode, 40, "coupon", true).toUpperCase();
   requireInput(Array.isArray(items) && items.length > 0 && items.length <= 50, "Invalid order items.");
   const orderNotes = field(notes, 1000, "notes", true);
   const id = randomUUID();
   const statusToken = token();
-  const total = atomic(() => {
+  const breakdown = atomic(() => {
+    const settings = checkoutSettings();
+    const delivery = settings.deliveryMethods.find(item => item.id === methodId && item.enabled);
+    requireInput(delivery, "Delivery method unavailable.");
+    const recipient = isWallet ? settings.walletNumbers[payment] : null;
+    requireInput(!isWallet || recipient, "Wallet payment unavailable.");
     const findProduct = db.prepare("SELECT * FROM products WHERE id = ? AND enabled = 1");
     const lines = items.map(item => {
       const product = Number.isSafeInteger(item?.productId) ? findProduct.get(item.productId) : null;
@@ -238,8 +250,9 @@ function createOrder(body, customerId = null){
       offer?.type === "fixed" ? offer.value : 0;
     const discount = Math.min(subtotal, requestedDiscount, offer?.max_discount ?? subtotal);
     const discounted = subtotal - discount;
-    const dhaka = address.district === "Dhaka";
-    const deliveryCharge = discounted >= 1500000 ? 0 : (deliveryMethod === "standard" ? (dhaka ? 60 : 120) : (dhaka ? 120 : 200)) * 100;
+    const deliveryPrice = address?.district === "Dhaka" ? delivery.priceDhaka : delivery.priceOutside;
+    const qualifiesForFreeShipping = settings.freeShippingThreshold !== null && discounted >= Math.round(settings.freeShippingThreshold * 100);
+    const deliveryCharge = qualifiesForFreeShipping ? 0 : Math.round(deliveryPrice * 100);
     const shipping = offer?.type === "free-shipping" ? deliveryCharge - Math.min(deliveryCharge, offer.max_discount ?? deliveryCharge) : deliveryCharge;
     const tax = Math.round(discounted * 8 / 100);
     const beforePoints = discounted + shipping + tax;
@@ -255,15 +268,21 @@ function createOrder(body, customerId = null){
     const details = { customer: buyer, shippingAddress: address, deliveryMethod, couponCode: coupon, notes: orderNotes, items: lines, subtotal, discount, shipping, tax, pointsRedeemed: points };
     db.prepare("INSERT INTO orders (id,status_token_hash,total_minor,payment_method,details,created_at) VALUES (?,?,?,?,?,?)")
       .run(id, hash(statusToken), total, payment, JSON.stringify(details), Date.now());
+    if (isWallet){
+      const recorded = db.prepare("INSERT OR IGNORE INTO wallet_payments(order_id,provider,reference,recipient,status) VALUES (?,?,?,?,'pending')")
+        .run(id, payment, reference, recipient);
+      requireInput(recorded.changes === 1, "Wallet transaction ID is already in use.", 409);
+    }
     saveOrderLines(id, lines);
     if (coupon) db.prepare("INSERT INTO coupon_redemptions VALUES (?,?)").run(id, coupon);
     if (customerId){
       db.prepare("INSERT INTO customer_orders VALUES (?,?)").run(id, customerId);
       addLoyalty(id, customerId, "spent", -points);
     }
-    return total;
+    return { subtotal, discount, shipping, tax, pointsDiscount: points * 100, total };
   });
-  return { ok: true, orderId: id, total: total / 100, token: statusToken };
+  const prices = Object.fromEntries(Object.entries(breakdown).map(([key, minor]) => [key, minor / 100]));
+  return { ok: true, orderId: id, ...prices, token: statusToken, paymentStatus: isWallet ? "pending-verification" : "unpaid" };
 }
 
 module.exports = { atomic, requireInput, field, email, token, hash, createOrder, expireOnlineOrders, restockOrder, onlineExpiryMs, readProducts, loyaltyBalance, addLoyalty, releaseOrderBenefits, awardDelivery };

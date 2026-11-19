@@ -56,3 +56,11 @@ Checkout takes optional points. Signed-in customers can redeem from 100 points a
 ## Transactional reset email
 
 Set RESET_EMAIL_WEBHOOK_URL to your trusted HTTPS mail service and RESET_EMAIL_WEBHOOK_SECRET to its bearer credential. The API POSTs a JSON object with to and resetUrl. Configure the webhook to send that link to the supplied recipient. The link goes to account.html with reset_token in the URL fragment. The storefront reads it, clears the fragment and submits the new password to the confirmation endpoint. Tokens expire after 20 minutes and are consumed once. Without a configured webhook the request endpoint returns 503.
+
+## Configurable checkout and wallet review
+
+- GET /api/checkout/settings returns enabled deliveryMethods, freeShippingThreshold and merchant walletNumbers. A blank wallet number means that method is unavailable. Render settings labels and contact details as text.
+- Admin GET/PATCH /api/admin/checkout/settings reads or updates checkout settings. Include deliveryMethods as the complete list when replacing it. Each method has id, label, eta, etaDays, priceDhaka, priceOutside and enabled. Set freeShippingThreshold to null to disable threshold-based free shipping. Wallet numbers can be patched independently.
+- Send deliveryMethod pickup without shippingAddress for free pickup. COD and online checkout still work, as do account points. Orders return subtotal, discount, shipping, tax, pointsDiscount and total in BDT.
+- For manual transfer, send paymentMethod bkash, nagad or rocket and walletTransactionId. Display the configured merchant wallet number before the transfer. The API does not collect PINs or OTPs. Storefront status is pending-verification until the merchant reviews the transfer.
+- The admin order list contains wallet.reference, wallet.recipient and wallet.status. Before approving, match the provider, reference, destination and received amount against merchant wallet records. PATCH /api/admin/orders/:id/wallet-payment with status verified and amount in BDT to confirm it, or status rejected to cancel and restore the reservation. A verified receipt cannot be reused.

@@ -4,6 +4,7 @@ const { promisify } = require("node:util");
 const { db } = require("../db");
 const { atomic, requireInput, field, email, token, restockOrder, readProducts, releaseOrderBenefits, awardDelivery } = require("../store");
 
+const { checkoutSettings, saveCheckoutSettings, wallets } = require("../checkout-settings");
 const router = express.Router();
 const derive = promisify(argon2);
 const cookie = "alt_admin";
@@ -93,9 +94,10 @@ router.post("/logout", requireOrigin, (req, res) => {
 router.get("/orders", (req, res) => {
   const offset = Number(req.query.offset ?? 0);
   requireInput(Number.isSafeInteger(offset) && offset >= 0, "Invalid offset.");
-  const rows = db.prepare("SELECT id, status, total_minor, payment_method, payment_status, details, created_at FROM orders ORDER BY created_at DESC, id LIMIT 100 OFFSET ?").all(offset);
-  const orders = rows.map(({ id, status, total_minor, payment_method, payment_status, details, created_at }) =>
-    ({ ...JSON.parse(details), id, orderId: id, status, total: total_minor / 100, paymentMethod: payment_method, paymentStatus: payment_status, createdAt: created_at }));
+  const rows = db.prepare("SELECT orders.*, w.reference AS wallet_reference, w.recipient AS wallet_recipient, w.status AS wallet_status FROM orders LEFT JOIN wallet_payments w ON w.order_id = orders.id ORDER BY created_at DESC, id LIMIT 100 OFFSET ?").all(offset);
+  const orders = rows.map(({ id, status, total_minor, payment_method, payment_status, details, created_at, wallet_reference, wallet_recipient, wallet_status }) =>
+    ({ ...JSON.parse(details), id, orderId: id, status, total: total_minor / 100, paymentMethod: payment_method, paymentStatus: wallet_status === "pending" ? "pending-verification" : payment_status, createdAt: created_at,
+      ...(wallet_status ? { wallet: { reference: wallet_reference, recipient: wallet_recipient, status: wallet_status } } : {}) }));
   return res.json({ ok: true, orders });
 });
 
@@ -122,12 +124,13 @@ router.patch("/orders/:id/status", requireOrigin, (req, res) => {
     requireInput(order, "Order not found.", 404);
     if (order.status === status) return;
     requireInput(progression[order.status]?.includes(status), "Invalid status transition.", 409);
-    if (order.payment_method === "online" && order.payment_status !== "paid"){
+    if (order.payment_method !== "cod" && order.payment_status !== "paid"){
       requireInput(status === "cancelled", "Payment must be resolved first.", 409);
     }
     requireInput(status !== "cancelled" || order.payment_status !== "paid", "Resolve the refund before cancellation.", 409);
     if (status === "cancelled"){
       db.prepare("DELETE FROM order_payments WHERE order_id = ?").run(order.id);
+      db.prepare("UPDATE wallet_payments SET status = 'rejected', reviewed_at = ? WHERE order_id = ? AND status = 'pending'").run(Date.now(), order.id);
       restockOrder(order.id);
       releaseOrderBenefits(order.id);
     }
@@ -236,6 +239,73 @@ router.patch("/coupons/:code", requireOrigin, (req, res) => {
   requireInput(updated.changes === 1, "Coupon not found.", 404);
   res.json({ ok: true });
 });
+router.get("/checkout/settings", (req, res) => res.json({ ok: true, settings: checkoutSettings() }));
+
+router.patch("/checkout/settings", requireOrigin, (req, res) => {
+  const patch = req.body;
+  requireInput(patch && typeof patch === "object" && !Array.isArray(patch), "Invalid checkout settings.");
+  const settings = atomic(() => {
+    const current = checkoutSettings();
+    if (Object.hasOwn(patch, "deliveryMethods")){
+      requireInput(Array.isArray(patch.deliveryMethods) && patch.deliveryMethods.length > 0 &&
+        patch.deliveryMethods.length <= 20, "Invalid delivery methods.");
+      current.deliveryMethods = patch.deliveryMethods.map(method => {
+        const id = field(method?.id, 32, "delivery method ID");
+        requireInput(/^[a-z][a-z0-9-]*$/.test(id), "Invalid delivery method ID.");
+        requireInput(typeof method.enabled === "boolean" && Number.isInteger(method.etaDays) &&
+          method.etaDays >= 0 && method.etaDays <= 365, "Invalid delivery availability or ETA.");
+        const priceDhaka = amount(method.priceDhaka, "Dhaka delivery price") / 100;
+        const priceOutside = amount(method.priceOutside, "outside Dhaka delivery price") / 100;
+        requireInput(id !== "pickup" || (priceDhaka === 0 && priceOutside === 0), "Pickup must be free.");
+        return { id, label: field(method.label, 96, "delivery label"), eta: field(method.eta, 120, "delivery ETA"),
+          etaDays: method.etaDays, priceDhaka, priceOutside, enabled: method.enabled };
+      });
+      requireInput(new Set(current.deliveryMethods.map(method => method.id)).size === current.deliveryMethods.length &&
+        current.deliveryMethods.some(method => method.enabled), "Delivery IDs must be unique and at least one method must be enabled.");
+    }
+    if (Object.hasOwn(patch, "freeShippingThreshold")){
+      current.freeShippingThreshold = patch.freeShippingThreshold === null ? null : amount(patch.freeShippingThreshold, "free shipping threshold") / 100;
+    }
+    if (Object.hasOwn(patch, "walletNumbers")){
+      requireInput(patch.walletNumbers && typeof patch.walletNumbers === "object" &&
+        !Array.isArray(patch.walletNumbers), "Invalid wallet numbers.");
+      for (const provider of wallets){
+        if (!Object.hasOwn(patch.walletNumbers, provider)) continue;
+        const number = patch.walletNumbers[provider];
+        requireInput(typeof number === "string" && (number === "" || /^(?:\+88)?01[3-9]\d{8}$/.test(number)), "Invalid merchant wallet number.");
+        current.walletNumbers[provider] = number;
+      }
+    }
+    saveCheckoutSettings(current);
+    return current;
+  });
+  res.json({ ok: true, settings });
+});
+
+router.patch("/orders/:id/wallet-payment", requireOrigin, (req, res) => {
+  const next = req.body?.status;
+  requireInput(["verified", "rejected"].includes(next), "Invalid wallet review status.");
+  const result = atomic(() => {
+    const order = db.prepare("SELECT orders.*, w.status AS wallet_status FROM orders JOIN wallet_payments w ON w.order_id = orders.id WHERE orders.id = ?").get(req.params.id);
+    requireInput(order, "Wallet payment not found.", 404);
+    if (order.wallet_status === next) return { status: order.status, paymentStatus: order.payment_status };
+    requireInput(order.wallet_status === "pending" && order.status === "pending" && order.payment_status === "unpaid",
+      "Wallet payment already reviewed.", 409);
+    if (next === "verified"){
+      requireInput(amount(req.body?.amount, "amount received") === order.total_minor, "Received amount does not match the order.", 409);
+    } else {
+      restockOrder(order.id);
+      releaseOrderBenefits(order.id);
+    }
+    const status = next === "verified" ? "confirmed" : "cancelled";
+    const paymentStatus = next === "verified" ? "paid" : "unpaid";
+    db.prepare("UPDATE wallet_payments SET status = ?, reviewed_at = ? WHERE order_id = ?").run(next, Date.now(), order.id);
+    db.prepare("UPDATE orders SET status = ?, payment_status = ? WHERE id = ?").run(status, paymentStatus, order.id);
+    return { status, paymentStatus };
+  });
+  res.json({ ok: true, ...result });
+});
+
 function productFields(body, current){
   const values = { ...current, ...body };
   const name = field(values.name, 160, "product name");
