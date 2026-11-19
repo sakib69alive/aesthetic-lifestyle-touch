@@ -1359,13 +1359,23 @@ document.getElementById("reviews-heading").textContent = `${product.reviews} rev
 /* Real, per-product reviews (approved only) — reviewsForProduct() lives in
    products-data.js, the same store admin.js's moderation queue reads/writes. */
 let realReviews = reviewsForProduct(product.id);
+/* With a server, reviews are public API data (approved ones only); the browser-only store is not used. */
+const serverReviews = ALT_API.configured();
+if (serverReviews){
+  realReviews = [];
+  ALT_API.get(`/api/products/${encodeURIComponent(product.id)}/reviews`).then(res => {
+    if (!res.ok) return;
+    realReviews = (res.data.reviews || []).map(x => ({ id: x.id, author: x.author, rating: x.rating, text: x.text, photos: x.photos || [], reply: x.reply, at: x.createdAt, pinned: x.pinned, helpfulCount: x.helpfulCount || 0, _voted: false }));
+    renderReviewsList();
+  }).catch(() => {});
+}
 const REVIEWS_ON_PAGE_MOBILE = 2;
 function renderReviewsList(targetEl, limit){
   targetEl = targetEl || document.getElementById("reviews-list");
   if (limit == null) limit = pdpMobile.matches ? REVIEWS_ON_PAGE_MOBILE : Infinity;
   const shown = realReviews.slice(0, limit);
   targetEl.innerHTML = shown.length ? shown.map(r => {
-    const helpful = reviewHelpfulState(r);
+    const helpful = serverReviews ? { count: r.helpfulCount || 0, active: !!r._voted } : reviewHelpfulState(r);
     return `
   <div class="flex gap-4">
     ${initialsAvatar(r.author)}
@@ -1395,6 +1405,18 @@ function renderReviewsList(targetEl, limit){
   });
   targetEl.querySelectorAll(".helpful-btn").forEach(btn => {
     btn.addEventListener("click", () => {
+      if (serverReviews){
+        const rid = btn.dataset.review;
+        ALT_API.post(`/api/reviews/${encodeURIComponent(rid)}/helpful`, {}).then(res => {
+          const rv = realReviews.find(x => x.id === rid);
+          if (res.ok && rv){
+            rv.helpfulCount = res.data.helpfulCount; rv._voted = true;
+            renderReviewsList(targetEl, limit);
+            if (targetEl.id !== "reviews-list") renderReviewsList(document.getElementById("reviews-list"));
+          }
+        }).catch(() => {});
+        return;
+      }
       const result = toggleReviewHelpful(btn.dataset.review);
       if (!result) return;
       realReviews = reviewsForProduct(product.id);
@@ -1435,8 +1457,10 @@ pdpMobile.addEventListener("change", () => renderReviewsList());
 
 /* ---------------- write a review ---------------- */
 const reviewer = (typeof Auth !== "undefined") ? Auth.currentUser() : null;
-const canReview = reviewer && hasPurchasedProduct(reviewer.id, product.id);
-const alreadyReviewed = reviewer && hasReviewedProduct(reviewer.id, product.id);
+// With a server the purchase check happens there (delivered + paid, one review per product); the form is shown to any signed-in customer.
+const canReview = reviewer && (serverReviews || hasPurchasedProduct(reviewer.id, product.id));
+const alreadyReviewed = reviewer && !serverReviews && hasReviewedProduct(reviewer.id, product.id);
+if (serverReviews){ const t = document.getElementById("review-photo-trigger"); if (t && t.parentElement) t.parentElement.style.display = "none"; } // photos need image hosting
 document.getElementById("review-signin-prompt").style.display = reviewer ? "none" : "block";
 document.getElementById("review-not-eligible").style.display = (reviewer && !canReview) ? "block" : "none";
 document.getElementById("review-already-done").style.display = (canReview && alreadyReviewed) ? "block" : "none";
@@ -1519,6 +1543,26 @@ document.getElementById("review-submit-btn").addEventListener("click", () => {
   const successEl = document.getElementById("review-form-success");
   errorEl.style.display = "none";
   successEl.style.display = "none";
+  if (serverReviews){
+    if (!reviewStars){ errorEl.textContent = "Choose a star rating."; errorEl.style.display = "block"; return; }
+    const text = document.getElementById("review-text").value.trim();
+    if (!text){ errorEl.textContent = "Write a few words about the product."; errorEl.style.display = "block"; return; }
+    const btn = document.getElementById("review-submit-btn");
+    btn.disabled = true;
+    ALT_API.post("/api/me/reviews", { productId: product.id, rating: reviewStars, text }).then(res => {
+      btn.disabled = false;
+      if (!res.ok){
+        errorEl.textContent = res.status === 403 ? "Reviews are limited to customers whose order of this product was delivered and paid." : res.status === 409 ? "You have already reviewed this product." : res.status === 401 ? "Please sign in again to review." : ((res.data && res.data.error) || "We could not send your review.");
+        errorEl.style.display = "block";
+        return;
+      }
+      successEl.style.display = "block";
+      document.getElementById("review-text").value = "";
+      reviewStars = 0;
+      document.querySelectorAll(".review-star").forEach(b => { b.style.color = "var(--alt-border)"; });
+    }).catch(() => { btn.disabled = false; errorEl.textContent = "We could not reach the store. Try again."; errorEl.style.display = "block"; });
+    return;
+  }
   const result = submitReview({
     productId: product.id,
     productName: product.name,

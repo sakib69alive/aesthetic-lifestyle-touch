@@ -2152,6 +2152,119 @@ if (Auth.serverMode){
   openReturnRequestForm = function(){ setView("returns"); };
 }
 
+
+/* Server mode: saved addresses, support tickets and product requests live on the account. */
+if (Auth.serverMode){
+  const E2 = escapeHTML, el2 = id => document.getElementById(id);
+
+  /* ---- addresses ---- */
+  let serverAddresses = [];
+  async function loadAddresses(){
+    try { const r = await ALT_API.get("/api/me/addresses"); if (r.ok) serverAddresses = r.data.addresses || []; } catch (e) { /* keep last list */ }
+    return serverAddresses;
+  }
+  getUserList = (function(original){
+    return function(key){ return key === "alt_addresses_v1" ? serverAddresses : original(key); };
+  })(getUserList);
+  renderAddresses = async function(){
+    const list = await loadAddresses();
+    const box = el2("addresses-list"), empty = el2("addresses-empty");
+    empty.style.display = list.length ? "none" : "flex";
+    box.innerHTML = list.map(a => `
+      <div class="info-card">
+        <div class="flex items-center justify-between mb-2"><span class="text-sm font-medium">${E2(a.label || "")}</span>${a.isDefault ? '<span class="default-badge">Default</span>' : ""}</div>
+        <p class="text-sm">${E2(a.name)}${a.phone ? " · " + E2(a.phone) : ""}</p>
+        <p class="text-sm text-[var(--alt-muted)] mt-1">${[a.street, a.apartment, a.area, a.upazila, a.district, a.division, a.postal].filter(Boolean).map(E2).join(", ")}</p>
+        <div class="flex items-center gap-2 mt-4">
+          <button class="ghost-btn" data-action="edit" data-id="${E2(a.id)}">Edit</button>
+          ${!a.isDefault ? `<button class="ghost-btn" data-action="default" data-id="${E2(a.id)}">Set Default</button>` : ""}
+          <button class="ghost-btn" data-action="delete" data-id="${E2(a.id)}">Delete</button>
+        </div>
+      </div>`).join("");
+    box.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", async () => {
+      const addr = serverAddresses.find(x => x.id === b.dataset.id);
+      if (!addr) return;
+      if (b.dataset.action === "edit"){ openAddressForm(addr); return; }
+      const res = b.dataset.action === "delete"
+        ? await fetch(ALT_API.base + "/api/me/addresses/" + encodeURIComponent(addr.id), { method: "DELETE", credentials: "include" }).then(r => ({ ok: r.ok })).catch(() => ({ ok: false }))
+        : await patchJson("/api/me/addresses/" + encodeURIComponent(addr.id), { isDefault: true });
+      if (!res.ok) showToast("That didn't work — please try again.");
+      renderAddresses();
+    }));
+  };
+  async function patchJson(path, body){
+    try {
+      const r = await fetch(ALT_API.base + path, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = await r.json().catch(() => ({}));
+      return { ok: r.ok && data.ok, data };
+    } catch (e) { return { ok: false, data: {} }; }
+  }
+  // Replace the old local save handler with a server one (clone drops the old listeners).
+  const oldSave = el2("address-form-save"), newSave = oldSave.cloneNode(true);
+  oldSave.parentNode.replaceChild(newSave, oldSave);
+  newSave.addEventListener("click", async () => {
+    const data = {
+      label: el2("af-label").value, name: el2("af-name").value.trim(), phone: el2("af-phone").value.trim(),
+      division: el2("af-division").value, district: el2("af-district").value, upazila: el2("af-upazila").value.trim(),
+      area: el2("af-area").value.trim(), street: el2("af-street").value.trim(), apartment: el2("af-apartment").value.trim(),
+      postal: el2("af-postal").value.trim(), isDefault: el2("af-default").checked,
+    };
+    if (!data.name || !data.street || !data.division || !data.district){ showToast("Please fill in the required fields."); return; }
+    newSave.disabled = true;
+    const res = editingAddressId
+      ? await patchJson("/api/me/addresses/" + encodeURIComponent(editingAddressId), data)
+      : await ALT_API.post("/api/me/addresses", data).catch(() => ({ ok: false, data: {} }));
+    newSave.disabled = false;
+    if (!res.ok){ showToast((res.data && res.data.error) || "We couldn't save that address."); return; }
+    el2("address-form-wrap").style.display = "none";
+    renderAddresses();
+    showToast("Address saved.");
+  });
+
+  /* ---- support tickets ---- */
+  renderTickets = async function(){
+    let tickets = [];
+    try { const r = await ALT_API.get("/api/me/tickets"); if (r.ok) tickets = r.data.tickets || []; } catch (e) { /* none */ }
+    el2("ticket-empty").style.display = tickets.length ? "none" : "block";
+    el2("ticket-list").innerHTML = tickets.map(t => `
+      <div class="info-card flex items-center justify-between">
+        <div><p class="text-sm font-medium">${E2(t.subject)}</p><p class="text-xs text-[var(--alt-muted)] font-mono mt-1">${E2(new Date(t.createdAt).toLocaleDateString())}</p></div>
+        <span class="badge px-2.5 py-1 rounded-full bg-white/90">${E2(t.status || "open")}</span>
+      </div>`).join("");
+  };
+  const oldTicket = el2("ct-submit"), newTicket = oldTicket.cloneNode(true);
+  oldTicket.parentNode.replaceChild(newTicket, oldTicket);
+  newTicket.addEventListener("click", async () => {
+    const subject = el2("ct-subject").value.trim(), message = el2("ct-message").value.trim();
+    if (!subject || !message){ showToast("Please add a subject and message."); return; }
+    newTicket.disabled = true;
+    const res = await ALT_API.post("/api/contact", { name: el2("ct-name").value.trim() || currentUser.firstName, email: el2("ct-email").value.trim() || currentUser.email, subject, message }).catch(() => ({ ok: false, data: {} }));
+    newTicket.disabled = false;
+    if (!res.ok){ showToast((res.data && res.data.error) || "We couldn't send that. Please try again."); return; }
+    el2("ct-subject").value = ""; el2("ct-message").value = "";
+    renderTickets();
+    showToast("Support ticket submitted.");
+  });
+  renderTickets();
+
+  /* ---- product requests ---- */
+  renderCustomOrders = async function(){
+    let list = [];
+    try { const r = await ALT_API.get("/api/me/custom-requests"); if (r.ok) list = r.data.requests || []; } catch (e) { /* none */ }
+    el2("custom-orders-empty").style.display = list.length ? "none" : "flex";
+    el2("custom-orders-list").innerHTML = list.map(r => `
+      <div class="order-card">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div class="min-w-0"><p class="text-sm font-medium">Request CR-${E2(String(r.id).slice(0, 8).toUpperCase())}</p>
+          <p class="text-xs text-[var(--alt-muted)] font-mono mt-0.5">${E2(new Date(r.createdAt).toLocaleDateString())} · urgency ${E2(r.urgency)}</p></div>
+          <span class="badge badge-warn"><span class="badge-dot"></span>${E2(String(r.status).replace(/-/g, " "))}</span>
+        </div>
+        <p class="text-sm mt-3" style="white-space:pre-wrap;">${E2(String(r.description).slice(0, 400))}</p>
+        ${r.quotation != null ? `<p class="text-sm mt-3"><strong>Our quotation:</strong> ${E2(bdt(r.quotation))} — contact us to confirm.</p>` : ""}
+      </div>`).join("");
+  };
+}
+
 /* Server mode: pull this account's orders and points once on load, then repaint the open view. */
 if (Auth.serverMode){
   Promise.all([syncAccountOrders(), syncAccountLoyalty()]).then(([ordersChanged, pointsChanged]) => {

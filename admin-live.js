@@ -293,6 +293,8 @@
           <input id="np-stock" class="adm-input" type="number" placeholder="Stock" style="width:90px;">
           <input id="np-colors" class="adm-input" placeholder="Colors, comma separated" style="width:190px;">
           <input id="np-sizes" class="adm-input" placeholder="Sizes, comma separated" style="width:170px;">
+          <input id="np-img" class="adm-input" placeholder="Photo URL (https://…)" style="min-width:260px;">
+          <input id="np-desc" class="adm-input" placeholder="Short description" style="min-width:260px;">
           <button id="np-add" class="adm-btn adm-btn-primary">Add</button>
         </div>
       </div>
@@ -304,7 +306,7 @@
         <td><input class="adm-input" data-f="salePrice" type="number" step="0.01" value="${p.salePrice == null ? "" : E(p.salePrice)}" style="width:100px;"></td>
         <td><input class="adm-input" data-f="stock" type="number" value="${E(p.stock)}" style="width:80px;"></td>
         <td><input type="checkbox" data-f="enabled" ${p.enabled ? "checked" : ""}></td>
-        <td><button class="adm-btn adm-btn-ghost" data-save>Save</button></td></tr>`).join("")}
+        <td><button class="adm-btn adm-btn-ghost" data-save>Save</button> <button class="adm-btn adm-btn-ghost" data-details>Details</button></td></tr>`).join("")}
       </tbody></table></div>`;
     document.getElementById("np-add").addEventListener("click", () => {
       const list = v => String(v).split(",").map(s => s.trim()).filter(Boolean);
@@ -312,8 +314,13 @@
         name: document.getElementById("np-name").value.trim(), price: num(document.getElementById("np-price").value),
         salePrice: num(document.getElementById("np-sale").value), stock: num(document.getElementById("np-stock").value),
         colors: list(document.getElementById("np-colors").value), sizes: list(document.getElementById("np-sizes").value),
+        img: document.getElementById("np-img").value.trim() || undefined, desc: document.getElementById("np-desc").value.trim() || undefined,
       }, "Product added.", load);
     });
+    body.querySelectorAll("[data-details]").forEach(btn => btn.addEventListener("click", () => {
+      const p = products.find(x => String(x.id) === btn.closest("tr").dataset.id);
+      if (p) openProductDetails(p, load);
+    }));
     body.querySelectorAll("[data-save]").forEach(btn => btn.addEventListener("click", () => {
       const row = btn.closest("tr"), f = k => row.querySelector(`[data-f="${k}"]`);
       mutate("PATCH", "/api/admin/products/" + encodeURIComponent(row.dataset.id), {
@@ -417,6 +424,85 @@
       ["bkash", "nagad", "rocket"].forEach(w => { walletNumbers[w] = document.getElementById("st-w-" + w).value.trim(); });
       mutate("PATCH", "/api/admin/checkout/settings", { deliveryMethods, freeShippingThreshold: num(document.getElementById("st-free").value), walletNumbers }, "Settings saved.", load);
     });
+  });
+
+
+  /* ---- Product details drawer (photos, description, tags, specs) ---- */
+  function openProductDetails(p, reload){
+    const specs = Object.entries(p.specs || {}).map(([k, v]) => k + ": " + v).join("\n");
+    const body = `
+      <p class="text-xs text-[var(--alt-muted)] mb-3">Photos must be https links (host them on any image service). Text is shown to customers.</p>
+      <label class="field-label">Brand</label><input id="pd-brand" class="adm-input mb-3" style="width:100%;" value="${E(p.brand || "")}">
+      <label class="field-label">Main photo URL</label><input id="pd-img" class="adm-input mb-3" style="width:100%;" value="${E(p.img || "")}">
+      <label class="field-label">More photo URLs (one per line)</label><textarea id="pd-gallery" class="adm-input mb-3" rows="3" style="width:100%;">${E((p.gallery || []).join("\n"))}</textarea>
+      <label class="field-label">Description</label><textarea id="pd-desc" class="adm-input mb-3" rows="4" style="width:100%;">${E(p.desc || "")}</textarea>
+      <label class="field-label">Tags (comma separated, lowercase-with-dashes, e.g. tech, new-arrivals)</label><input id="pd-tags" class="adm-input mb-3" style="width:100%;" value="${E((p.tags || []).join(", "))}">
+      <label class="field-label">Badge (e.g. New, Trending — optional)</label><input id="pd-badge" class="adm-input mb-3" style="width:100%;" value="${E(p.badge || "")}">
+      <label class="field-label">Colors (hex, comma separated)</label><input id="pd-colors" class="adm-input mb-3" style="width:100%;" value="${E((p.colors || []).join(", "))}">
+      <label class="field-label">Sizes (comma separated)</label><input id="pd-sizes" class="adm-input mb-3" style="width:100%;" value="${E((p.sizes || []).join(", "))}">
+      <label class="field-label">Specs (one per line, "Label: value")</label><textarea id="pd-specs" class="adm-input mb-3" rows="5" style="width:100%;">${E(specs)}</textarea>
+      <p id="pd-msg" class="text-xs" style="min-height:1em;"></p>`;
+    openDrawer("Details — " + p.name, body, `<button id="pd-save" class="adm-btn adm-btn-primary">Save details</button>`);
+    document.getElementById("pd-save").addEventListener("click", async () => {
+      const list = v => String(v).split(",").map(x => x.trim()).filter(Boolean);
+      const specsObj = {};
+      document.getElementById("pd-specs").value.split("\n").forEach(line => { const i = line.indexOf(":"); if (i > 0 && line.slice(i + 1).trim()) specsObj[line.slice(0, i).trim()] = line.slice(i + 1).trim(); });
+      const res = await api("PATCH", "/api/admin/products/" + encodeURIComponent(p.id), {
+        brand: document.getElementById("pd-brand").value.trim(), img: document.getElementById("pd-img").value.trim() || null,
+        gallery: document.getElementById("pd-gallery").value.split("\n").map(x => x.trim()).filter(Boolean),
+        desc: document.getElementById("pd-desc").value.trim(), tags: list(document.getElementById("pd-tags").value),
+        badge: document.getElementById("pd-badge").value.trim() || null, colors: list(document.getElementById("pd-colors").value),
+        sizes: list(document.getElementById("pd-sizes").value), specs: specsObj,
+      }).catch(() => ({ ok: false, data: {} }));
+      if (!res.ok){ document.getElementById("pd-msg").textContent = (res.data && res.data.error) || "That didn't save."; return; }
+      closeDrawer(); adminToast("Details saved."); reload();
+    });
+  }
+
+  /* ---- Reviews moderation ---- */
+  addView("live-reviews", "Reviews", `<path d="M12 17.3l-5.4 3 1-6-4.6-4 6.1-.6L12 4l2.9 5.7 6.1.6-4.6 4 1 6z"/>`, async function load(){
+    const body = shell("live-reviews", "Reviews", `<select id="rv-filter" class="adm-input"><option value="pending">Waiting for approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>`);
+    const filter = document.getElementById("rv-filter");
+    filter.value = load.status || "pending";
+    filter.addEventListener("change", () => { load.status = filter.value; load(); });
+    let list;
+    try { const res = await api("GET", "/api/admin/reviews?status=" + encodeURIComponent(filter.value)); if (!res.ok){ body.textContent = "Couldn't load."; return; } list = res.data.reviews; } catch (e) { return; }
+    body.innerHTML = list.length ? list.map(r => `<div class="mb-4 pb-4" style="border-bottom:1px solid var(--alt-border);">
+        <p class="text-sm">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)} <span class="text-xs text-[var(--alt-muted)]">· ${E(r.author)} · product #${E(r.productId)} · ${E(when(r.createdAt))}</span></p>
+        <p class="text-sm mt-1" style="white-space:pre-wrap;">${E(r.text)}</p>
+        ${r.reply ? `<p class="text-xs mt-1 text-[var(--alt-muted)]">Your reply: ${E(r.reply)}</p>` : ""}
+        <div class="mt-2 flex gap-2 flex-wrap items-center">
+          <input class="adm-input" data-reply="${E(r.id)}" placeholder="Public reply (optional)" style="min-width:220px;" value="${E(r.reply || "")}">
+          <button class="adm-btn adm-btn-primary" data-act="approved" data-id="${E(r.id)}">${r.status === "approved" ? "Save reply" : "Approve"}</button>
+          ${r.status !== "rejected" ? `<button class="adm-btn adm-btn-ghost" data-act="rejected" data-id="${E(r.id)}">Reject</button>` : ""}
+          ${r.status === "approved" ? `<button class="adm-btn adm-btn-ghost" data-pin="${E(r.id)}" data-pinned="${r.pinned ? "1" : ""}">${r.pinned ? "Unpin" : "Pin to top"}</button>` : ""}
+        </div></div>`).join("") : "Nothing here.";
+    body.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => {
+      const reply = body.querySelector(`[data-reply="${CSS.escape(b.dataset.id)}"]`).value.trim();
+      mutate("PATCH", "/api/admin/reviews/" + encodeURIComponent(b.dataset.id), { status: b.dataset.act, reply }, "Review updated.", load);
+    }));
+    body.querySelectorAll("[data-pin]").forEach(b => b.addEventListener("click", () => mutate("PATCH", "/api/admin/reviews/" + encodeURIComponent(b.dataset.pin), { status: "approved", pinned: !b.dataset.pinned }, "Updated.", load)));
+  });
+
+  /* ---- Custom product requests ---- */
+  const REQ_STATUSES = ["submitted", "under-review", "awaiting-confirmation", "quotation-sent", "advance-pending", "advance-paid", "sourcing", "ordered", "in-transit", "arrived", "quality-check", "ready-for-final", "final-pending", "final-paid", "packed", "shipped", "delivered", "completed", "cancelled", "rejected"];
+  addView("live-requests", "Product Requests", `<path d="M9 3h6l1 4H8z"/><path d="M4 7h16l-1.5 13h-13z"/>`, async function load(){
+    const body = shell("live-requests", "Product Requests");
+    let list;
+    try { const res = await api("GET", "/api/admin/custom-requests"); if (!res.ok){ body.textContent = "Couldn't load."; return; } list = res.data.requests; } catch (e) { return; }
+    body.innerHTML = list.length ? list.map(r => `<div class="mb-4 pb-4" style="border-bottom:1px solid var(--alt-border);">
+        <p class="text-sm font-medium">${E(r.name)} <span class="text-xs text-[var(--alt-muted)] font-normal">· <a class="underline" href="mailto:${E(r.email)}">${E(r.email)}</a> · ${E(when(r.createdAt))}</span></p>
+        <p class="text-sm mt-1" style="white-space:pre-wrap;">${E(r.description)}</p>
+        <p class="text-xs mt-1 text-[var(--alt-muted)]">Budget: ${E(r.budget || "—")} · Urgency: ${E(r.urgency)}</p>
+        <div class="mt-2 flex gap-2 flex-wrap items-center" data-req="${E(r.id)}">
+          <select class="adm-input" data-f="status">${REQ_STATUSES.map(s => `<option value="${E(s)}" ${s === r.status ? "selected" : ""}>${E(s)}</option>`).join("")}</select>
+          <input class="adm-input" data-f="quote" type="number" step="0.01" placeholder="Quotation ৳" value="${r.quotation == null ? "" : E(r.quotation)}" style="width:150px;">
+          <button class="adm-btn adm-btn-primary" data-save>Save</button>
+        </div></div>`).join("") : "No product requests yet.";
+    body.querySelectorAll("[data-req]").forEach(row => row.querySelector("[data-save]").addEventListener("click", () => {
+      const q = row.querySelector('[data-f="quote"]').value;
+      mutate("PATCH", "/api/admin/custom-requests/" + encodeURIComponent(row.dataset.req), { status: row.querySelector('[data-f="status"]').value, quotation: q === "" ? null : Number(q) }, "Saved.", load);
+    }));
   });
 
   /* Land on live orders after sign-in, and repaint the sidebar with the new group

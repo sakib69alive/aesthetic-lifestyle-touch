@@ -177,20 +177,33 @@ function serverCatalog(){
     return c && Array.isArray(c.products) && c.products.length ? c.products : null;
   } catch (e) { return null; }
 }
+/* Catalog text comes from the admin API and many templates insert it as HTML, so it is made inert
+   here once: no angle brackets / quotes / backticks (cannot open a tag or leave an attribute), only
+   https image URLs, and only plain colour / tag tokens. */
+function cleanCatalogText(v){ return String(v == null ? "" : v).replace(/[<>]/g, "").replace(/"/g, "”").replace(/`/g, "'"); }
+function safeHttpsUrl(u){ return typeof u === "string" && /^https:\/\/[^\s"'<>`]+$/.test(u) ? u : null; }
 function mergeServerProduct(base, sp){
   const p = Object.assign({}, base);
-  ["name", "brand", "price", "stock", "desc", "img", "rating", "reviews"].forEach(k => { if (sp[k] !== undefined && sp[k] !== null) p[k] = sp[k]; });
-  if (Object.prototype.hasOwnProperty.call(sp, "badge")) p.badge = sp.badge;
-  if (sp.salePrice) p.salePrice = sp.salePrice; else delete p.salePrice;
-  ["colors", "sizes", "tags"].forEach(k => { if (Array.isArray(sp[k]) && sp[k].length) p[k] = sp[k]; });
-  if (sp.specs && typeof sp.specs === "object" && Object.keys(sp.specs).length) p.specs = sp.specs;
-  if (Array.isArray(sp.gallery) && sp.gallery.length) p.gallery = sp.gallery;
-  else if (sp.img) p.gallery = [p.img, CONTEXT_IMG, DETAIL_IMG];
+  ["price", "stock", "rating", "reviews"].forEach(k => { if (typeof sp[k] === "number" && Number.isFinite(sp[k])) p[k] = sp[k]; });
+  ["name", "brand", "desc"].forEach(k => { if (typeof sp[k] === "string" && sp[k]) p[k] = cleanCatalogText(sp[k]); });
+  const img = safeHttpsUrl(sp.img);
+  if (img) p.img = img;
+  if (Object.prototype.hasOwnProperty.call(sp, "badge")) p.badge = sp.badge ? cleanCatalogText(sp.badge) : null;
+  if (typeof sp.salePrice === "number" && sp.salePrice > 0) p.salePrice = sp.salePrice; else delete p.salePrice;
+  if (Array.isArray(sp.colors)){ const c = sp.colors.filter(x => typeof x === "string" && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$/.test(x)); if (c.length) p.colors = c; }
+  if (Array.isArray(sp.sizes)){ const z = sp.sizes.map(cleanCatalogText).filter(Boolean); if (z.length) p.sizes = z; }
+  if (Array.isArray(sp.tags)){ const t = sp.tags.filter(x => typeof x === "string" && /^[a-z0-9-]{1,30}$/.test(x)); if (t.length) p.tags = t; }
+  if (sp.specs && typeof sp.specs === "object" && !Array.isArray(sp.specs) && Object.keys(sp.specs).length){
+    p.specs = {}; Object.keys(sp.specs).slice(0, 20).forEach(k => { p.specs[cleanCatalogText(k)] = cleanCatalogText(sp.specs[k]); });
+  }
+  const gallery = Array.isArray(sp.gallery) ? sp.gallery.map(safeHttpsUrl).filter(Boolean) : [];
+  if (gallery.length) p.gallery = gallery;
+  else if (img) p.gallery = [p.img, CONTEXT_IMG, DETAIL_IMG];
   return p;
 }
 function serverOnlyBase(sp){
-  return { id: sp.id, name: sp.name, brand: "Aesthetic Lifestyle Touch", price: sp.price, rating: 0, reviews: 0, stock: sp.stock, tags: ["new-arrivals"],
-    badge: null, desc: "", img: CONTEXT_IMG, gallery: [CONTEXT_IMG, CONTEXT_IMG, DETAIL_IMG], colors: sp.colors || [], specs: {} };
+  return { id: sp.id, name: cleanCatalogText(sp.name), brand: "Aesthetic Lifestyle Touch", price: sp.price, rating: 0, reviews: 0, stock: sp.stock, tags: ["new-arrivals"],
+    badge: null, desc: "", img: CONTEXT_IMG, gallery: [CONTEXT_IMG, CONTEXT_IMG, DETAIL_IMG], colors: [], specs: {} };
 }
 async function refreshServerCatalog(){
   if (!serverCatalogOn()) return;

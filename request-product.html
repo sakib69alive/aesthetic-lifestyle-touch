@@ -558,7 +558,42 @@ document.getElementById("rp-form-el").addEventListener("submit", (e) => {
   submitRpForm();
 });
 
+/* With a server the request is stored there (admin sees it from any device). Photos can't be stored yet,
+   so the details go in the description and the photo picker is hidden. */
+if (ALT_API.configured()){
+  const photoPick = document.getElementById("rp-photo-input");
+  if (photoPick){ let box = photoPick.parentElement; if (box) box.style.display = "none"; }
+}
+async function submitRpToServer(){
+  const v = id => document.getElementById(id).value.trim();
+  const errorEl = document.getElementById("rp-form-error");
+  const lines = [
+    "Product: " + v("rp-name"), v("rp-category") && "Category: " + v("rp-category"), v("rp-brand") && "Brand: " + v("rp-brand"),
+    v("rp-color") && "Color: " + v("rp-color"), v("rp-size") && "Size: " + v("rp-size"), v("rp-quantity") && "Quantity: " + v("rp-quantity"),
+    v("rp-contact-phone") && "Phone: " + v("rp-contact-phone"),
+    ["website", "instagram", "tiktok", "facebook", "youtube", "marketplace"].map(k => v("rp-link-" + k) && (k + ": " + v("rp-link-" + k))).filter(Boolean).join("\n"),
+    "", v("rp-desc"), v("rp-instructions") && "Special instructions: " + v("rp-instructions"),
+  ].filter(x => x !== "" && x !== false && x != null).join("\n");
+  const btn = document.getElementById("rp-submit");
+  if (btn) btn.disabled = true;
+  let res;
+  try {
+    res = await ALT_API.post("/api/custom-requests", { name: v("rp-contact-name"), email: v("rp-contact-email"), description: lines.slice(0, 4000), budget: v("rp-budget"), urgency: v("rp-urgency").toLowerCase() });
+  } catch (e) { res = { ok: false, data: {} }; }
+  if (btn) btn.disabled = false;
+  if (!res.ok){
+    errorEl.textContent = (res.data && res.data.error) || "We could not send your request. Please try again.";
+    errorEl.style.display = "block";
+    return;
+  }
+  document.getElementById("rp-form-el").style.display = "none";
+  document.getElementById("rp-success-id").textContent = "CR-" + String(res.data.requestId).slice(0, 8).toUpperCase();
+  document.getElementById("rp-success").style.display = "block";
+  document.getElementById("rp-success").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function submitRpForm(){
+  if (ALT_API.configured()){ submitRpToServer(); return; }
   const links = {
     website: document.getElementById("rp-link-website").value,
     instagram: document.getElementById("rp-link-instagram").value,
