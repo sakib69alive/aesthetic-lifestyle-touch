@@ -853,7 +853,11 @@ function computeCheckoutTotals(){
   const { subtotal, discount } = Cart.totals();
   const delivery = DELIVERY_METHODS.find(m => m.id === checkoutState.delivery);
   const afterDiscount = subtotal - discount;
-  const shipping = computeShipping(zonePrice(delivery), afterDiscount);
+  let shipping = computeShipping(zonePrice(delivery), afterDiscount);
+  if (Cart.coupon && Cart.couponPreview && Cart.couponPreview.freeShipping){
+    const off = Cart.couponPreview.maxShippingDiscountBDT;
+    shipping = Math.max(0, shipping - (off == null ? shipping : off));
+  }
   const tax = afterDiscount * 0.08;
   const preRewardTotal = afterDiscount + shipping + tax;
 
@@ -1559,6 +1563,7 @@ function initCheckout(){
   }
 
   Cart.load();
+  Cart.refreshCouponPreview().then(() => { renderSummary(); });
   Cart.syncBadges();
   if (refreshEmptyGuard()) { document.getElementById("checkout-root").classList.add("settled"); return; }
 

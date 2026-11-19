@@ -148,9 +148,11 @@ const Cart = {
       const raw = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) || "{}");
       this.items = Array.isArray(raw.items) ? raw.items : [];
       this.coupon = raw.coupon || null;
+      this.couponPreview = raw.couponPreview || null;
     } catch (e) {
       this.items = [];
       this.coupon = null;
+      this.couponPreview = null;
     }
     // Backfill lineId on any line saved before that field existed — without
     // it, its data-line-id renders as "undefined" and never matches a real
@@ -162,7 +164,7 @@ const Cart = {
     if (healed) this.save();
   },
   save(){
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({ items: this.items, coupon: this.coupon }));
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({ items: this.items, coupon: this.coupon, couponPreview: this.couponPreview || null }));
   },
 
   /* ---------------- derived data ---------------- */
@@ -179,9 +181,13 @@ const Cart = {
   totals(){
     const lines = this.lines();
     const subtotal = lines.reduce((sum, { line, product }) => sum + line.qty * (product.salePrice || product.price), 0);
-    const adminCoupon = this.coupon ? getAdminCoupon(this.coupon) : null;
+    const serverCoupons = typeof ALT_API !== "undefined" && ALT_API.configured();
+    const adminCoupon = (!serverCoupons && this.coupon) ? getAdminCoupon(this.coupon) : null;
     let discount = 0, freeShippingOverride = false;
-    if (adminCoupon){
+    if (serverCoupons){
+      // The server priced this code (see refreshCouponPreview); it re-checks it when the order is placed.
+      if (this.coupon && this.couponPreview) discount = Math.min(subtotal, Number(this.couponPreview.discountBDT) || 0);
+    } else if (adminCoupon){
       if (subtotal >= (adminCoupon.minPurchase || 0)){
         if (adminCoupon.type === "percentage"){
           discount = subtotal * (adminCoupon.value / 100);
@@ -233,18 +239,43 @@ const Cart = {
     this.save(); // persist happens after the fade in animateRemoveLine()
     this.animateRemoveLine(lineId);
   },
+  /* Server coupons: ask the API what this code is worth for the current cart (never consumes it). */
+  async previewCoupon(code){
+    const subtotal = this.lines().reduce((sum, { line, product }) => sum + line.qty * (product.salePrice || product.price), 0);
+    try { return await ALT_API.post("/api/coupons/preview", { code, subtotal }); }
+    catch (e) { return { ok: false, data: { error: "Couldn't check that code right now. Try again in a moment." } }; }
+  },
+  async checkServerCoupon(code){
+    const res = await this.previewCoupon(code);
+    if (!res.ok){
+      this.showCouponFeedback((res.data && res.data.error) || "That code isn't valid.", "error");
+      return;
+    }
+    this.coupon = code;
+    this.couponPreview = res.data;
+    this.save();
+    this.updateSummaryUI();
+    const d = res.data;
+    this.showCouponFeedback(d.freeShipping ? "Code applied — shipping discount." : `Code applied — ${bdt(d.discountBDT)} off.`, "success");
+  },
+  /* Re-price the saved code against the current cart (items/quantities may have changed). */
+  async refreshCouponPreview(){
+    if (!this.coupon || typeof ALT_API === "undefined" || !ALT_API.configured()) return;
+    const res = await this.previewCoupon(this.coupon);
+    if (res.ok){ this.couponPreview = res.data; }
+    else { this.coupon = null; this.couponPreview = null; }
+    this.save();
+  },
+
   applyCoupon(code){
     const trimmed = code.trim().toUpperCase();
     if (!trimmed){
       this.showCouponFeedback("Enter a code to apply.", "error");
       return;
     }
-    // With a server, coupons are checked there when the order is placed (they are not in this browser).
+    // With a server, the server prices the coupon (it is not stored in this browser).
     if (typeof ALT_API !== "undefined" && ALT_API.configured()){
-      this.coupon = trimmed;
-      this.save();
-      this.updateSummaryUI();
-      this.showCouponFeedback("Code added — we check it when you place your order.", "success");
+      this.checkServerCoupon(trimmed);
       return;
     }
     const adminCoupon = getAdminCoupon(trimmed);
