@@ -121,6 +121,9 @@ const CATEGORIES = [
   { label: "Gadgets",        slug: "gadgets" },
 ];
 
+/* The built-in filter buttons, untouched — site-content.js lets the owner rename / hide / reorder / add to CATEGORIES. */
+const BASE_CATEGORIES = CATEGORIES.map(c => Object.assign({}, c));
+
 function starString(rating){
   const full = Math.round(rating);
   return "★".repeat(full) + "☆".repeat(5 - full);
@@ -181,7 +184,17 @@ function serverCatalog(){
    here once: no angle brackets / quotes / backticks (cannot open a tag or leave an attribute), only
    https image URLs, and only plain colour / tag tokens. */
 function cleanCatalogText(v){ return String(v == null ? "" : v).replace(/[<>]/g, "").replace(/"/g, "”").replace(/`/g, "'"); }
-function safeHttpsUrl(u){ return typeof u === "string" && /^https:\/\/[^\s"'<>`]+$/.test(u) ? u : null; }
+/* A photo address the storefront is willing to put in an <img>: an https link, a photo uploaded through the admin panel
+   (kept on the API as /api/media/<id>), or — only when the site runs without a server — an inline data: image. Anything else
+   (javascript:, svg, relative paths, odd characters) gives null. */
+function resolveImageUrl(u){
+  if (typeof u !== "string" || u.length > 2000000) return null;
+  if (/^https:\/\/[^\s"'<>`]+$/.test(u)) return u;
+  if (/^\/api\/media\/[a-f0-9]{32}$/.test(u)) return (typeof ALT_API !== "undefined" && ALT_API.configured()) ? ALT_API.base + u : null;
+  if (/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(u)) return u;
+  return null;
+}
+function safeHttpsUrl(u){ return resolveImageUrl(u); }
 function mergeServerProduct(base, sp){
   const p = Object.assign({}, base);
   ["price", "stock", "rating", "reviews"].forEach(k => { if (typeof sp[k] === "number" && Number.isFinite(sp[k])) p[k] = sp[k]; });
@@ -193,6 +206,7 @@ function mergeServerProduct(base, sp){
   if (Array.isArray(sp.colors)){ const c = sp.colors.filter(x => typeof x === "string" && /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20})$/.test(x)); if (c.length) p.colors = c; }
   if (Array.isArray(sp.sizes)){ const z = sp.sizes.map(cleanCatalogText).filter(Boolean); if (z.length) p.sizes = z; }
   if (Array.isArray(sp.tags)){ const t = sp.tags.filter(x => typeof x === "string" && /^[a-z0-9-]{1,30}$/.test(x)); if (t.length) p.tags = t; }
+  if (Array.isArray(sp.features)) p.features = sp.features;
   if (sp.specs && typeof sp.specs === "object" && !Array.isArray(sp.specs) && Object.keys(sp.specs).length){
     p.specs = {}; Object.keys(sp.specs).slice(0, 20).forEach(k => { p.specs[cleanCatalogText(k)] = cleanCatalogText(sp.specs[k]); });
   }
@@ -354,3 +368,23 @@ function toggleReviewHelpful(reviewId){
 }
 
 refreshServerCatalog();
+
+const PRODUCT_FEATURE_ICONS = {
+  Box: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 21V12M20 7.5L12 12 4 7.5"/>`,
+  Clock: `<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>`,
+  Heart: `<path d="M12 21s-7.5-4.9-10-9.3C.4 8.1 2 4 6 4c2 0 3.5 1 4.5 2.6C11.5 5 13 4 15 4c4 0 5.6 4.1 4 7.7C19.5 16.1 12 21 12 21z"/>`,
+  Delivery: `<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/>`,
+  Shield: `<path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>`,
+  Star: `<path d="M12 17.3l-5.4 3 1-6-4.6-4 6.1-.6L12 4l2.9 5.7 6.1.6-4.6 4 1 6z"/>`
+};
+function productFeatures(product){
+  if (Array.isArray(product.features)) return product.features;
+  return [
+  { title: "Premium Materials", text: "Sourced for how they age, not just how they photograph.", icon: "Box" },
+  { title: "Modern Design", text: "Shaped by restraint — nothing added that doesn't earn its place.", icon: "Clock" },
+  { title: "Long-Lasting Quality", text: "Built to outlast trends, not just the return window.", icon: "Heart" },
+  { title: "Fast, Careful Delivery", text: "Packed the way we'd want to receive it ourselves.", icon: "Delivery" },
+  { title: "2-Year Warranty", text: "We stand behind everything we choose to sell.", icon: "Shield" },
+  { title: "Loved by Customers", text: `Rated ${product.rating} by ${product.reviews}+ people who bought this.`, icon: "Star" },
+];
+}

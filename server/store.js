@@ -102,6 +102,30 @@ db.exec(`
   );
 `);
 
+/* Fraud shield: every order remembers the address it came from, and the owner can block an address, a phone number
+   or an e-mail so it can no longer place orders. */
+db.exec(`CREATE TABLE IF NOT EXISTS blocklist (
+  kind TEXT NOT NULL CHECK(kind IN ('ip','phone','email')),
+  value TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY(kind, value)
+)`);
+if (!db.prepare("PRAGMA table_info(orders)").all().some(column => column.name === "client_ip")){
+  db.exec("ALTER TABLE orders ADD COLUMN client_ip TEXT");
+}
+/* The same person writes a number many ways (+880 1712…, 01712…, 017 12…): compare the last 10 digits. */
+function blockKey(kind, value){
+  const v = String(value ?? "").trim();
+  if (kind === "phone") return v.replace(/\D/g, "").slice(-10);
+  if (kind === "email") return v.toLowerCase();
+  return v.toLowerCase();
+}
+function isBlocked({ ip, phone, email }){
+  const find = db.prepare("SELECT 1 FROM blocklist WHERE kind = ? AND value = ?");
+  return Boolean((ip && find.get("ip", blockKey("ip", ip))) || (phone && find.get("phone", blockKey("phone", phone))) || (email && find.get("email", blockKey("email", email))));
+}
+
 atomic(() => {
   if (!db.prepare("PRAGMA table_info(products)").all().some(column => column.name === "metadata")){
     db.exec("ALTER TABLE products ADD COLUMN metadata TEXT");
@@ -250,14 +274,15 @@ function previewCoupon(body, customerId = null){
   return preview;
 }
 
-function createOrder(body, customerId = null){
-  const { customer, shippingAddress, deliveryMethod, paymentMethod, couponCode, notes, items, walletTransactionId, points = 0 } = body;
+function createOrder(body, customerId = null, meta = {}){
+  const { customer, shippingAddress, deliveryMethod, paymentMethod, couponCode, notes, items, walletTransactionId, walletSenderNumber, points = 0 } = body;
   const buyer = {
     name: field(customer?.name, 120, "customer name"),
     email: email(customer?.email),
     phone: field(customer?.phone, 24, "phone"),
   };
   requireInput(/^\+?[\d ()-]{7,24}$/.test(buyer.phone) && buyer.phone.replace(/\D/g, "").length >= 7, "Invalid phone.");
+  requireInput(!isBlocked({ ip: meta.ip, phone: buyer.phone, email: buyer.email }), "We couldn't place this order. Please contact us if you think this is a mistake.", 403);
   const methodId = field(deliveryMethod, 32, "delivery method");
   const address = methodId === "pickup" ? null : {};
   if (address){
@@ -272,6 +297,9 @@ function createOrder(body, customerId = null){
   const isWallet = wallets.includes(payment);
   const reference = isWallet ? field(walletTransactionId, 40, "wallet transaction ID").toUpperCase() : null;
   requireInput(!isWallet || /^[A-Z0-9]{6,40}$/.test(reference), "Invalid wallet transaction ID.");
+  const senderRaw = isWallet ? field(walletSenderNumber, 20, "wallet number") : null;
+  requireInput(!isWallet || /^(\+?880|0)1[3-9]\d{8}$/.test(senderRaw.replace(/[\s-]/g, "")), "Enter the mobile number you paid from.");
+  const sender = isWallet ? "0" + senderRaw.replace(/\D/g, "").slice(-10) : null;
   const coupon = field(couponCode, 40, "coupon", true).toUpperCase();
   requireInput(Array.isArray(items) && items.length > 0 && items.length <= 50, "Invalid order items.");
   const orderNotes = field(notes, 1000, "notes", true);
@@ -279,6 +307,7 @@ function createOrder(body, customerId = null){
   const statusToken = token();
   const breakdown = atomic(() => {
     const settings = checkoutSettings();
+    requireInput(settings.paymentMethods[isWallet ? "wallet" : payment], "This payment method is not available right now.");
     const delivery = settings.deliveryMethods.find(item => item.id === methodId && item.enabled);
     requireInput(delivery, "Delivery method unavailable.");
     const recipient = isWallet ? settings.walletNumbers[payment] : null;
@@ -314,11 +343,11 @@ function createOrder(body, customerId = null){
       requireInput(reserve.run(line.qty, line.productId, line.qty).changes === 1, "Insufficient stock.", 409);
     }
     const details = { customer: buyer, shippingAddress: address, deliveryMethod, couponCode: coupon, notes: orderNotes, items: lines, subtotal, discount, shipping, tax, pointsRedeemed: points };
-    db.prepare("INSERT INTO orders (id,status_token_hash,total_minor,payment_method,details,created_at) VALUES (?,?,?,?,?,?)")
-      .run(id, hash(statusToken), total, payment, JSON.stringify(details), Date.now());
+    db.prepare("INSERT INTO orders (id,status_token_hash,total_minor,payment_method,details,created_at,client_ip) VALUES (?,?,?,?,?,?,?)")
+      .run(id, hash(statusToken), total, payment, JSON.stringify(details), Date.now(), meta.ip ? String(meta.ip).slice(0, 64) : null);
     if (isWallet){
-      const recorded = db.prepare("INSERT OR IGNORE INTO wallet_payments(order_id,provider,reference,recipient,status) VALUES (?,?,?,?,'pending')")
-        .run(id, payment, reference, recipient);
+      const recorded = db.prepare("INSERT OR IGNORE INTO wallet_payments(order_id,provider,reference,recipient,status,sender) VALUES (?,?,?,?,'pending',?)")
+        .run(id, payment, reference, recipient, sender);
       requireInput(recorded.changes === 1, "Wallet transaction ID is already in use.", 409);
     }
     saveOrderLines(id, lines);
@@ -333,4 +362,4 @@ function createOrder(body, customerId = null){
   return { ok: true, orderId: id, ...prices, token: statusToken, paymentStatus: isWallet ? "pending-verification" : "unpaid" };
 }
 
-module.exports = { atomic, requireInput, field, email, token, hash, createOrder, previewCoupon, expireOnlineOrders, restockOrder, onlineExpiryMs, readProducts, loyaltyBalance, addLoyalty, releaseOrderBenefits, awardDelivery };
+module.exports = { blockKey, isBlocked, atomic, requireInput, field, email, token, hash, createOrder, previewCoupon, expireOnlineOrders, restockOrder, onlineExpiryMs, readProducts, loyaltyBalance, addLoyalty, releaseOrderBenefits, awardDelivery };

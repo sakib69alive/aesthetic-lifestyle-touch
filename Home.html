@@ -38,6 +38,7 @@
 <script src="loader.js"></script>
 <link rel="stylesheet" href="loader.css">
 <script src="footer.js" defer></script>
+<script src="site-edit-frame.js" defer></script>
 <link rel="stylesheet" href="footer.css">
 <script src="mobile-nav.js" defer></script>
 <link rel="stylesheet" href="mobile-nav.css">
@@ -187,14 +188,6 @@
      current viewport instead. */
   @supports (height: 100dvh){
     #home{ height: 100dvh; }
-  }
-
-  /* Mobile-only: the floating product composition + its "Scroll" cue
-     stay exactly as-is on desktop (already good there, per feedback) —
-     this is a deliberate skip of the animation-collision work on small
-     screens rather than a redesign, so hides cleanly instead. */
-  @media (max-width: 767px){
-    #product-stage, #hero-scroll-cue{ display: none; }
   }
 
   /* ================= SCROLL INDICATOR ================= */
@@ -352,83 +345,15 @@
   .no-scrollbar::-webkit-scrollbar{ display:none; }
   .no-scrollbar{ -ms-overflow-style:none; scrollbar-width:none; }
 
-  /* ===== MOBILE (≤767px) ===== */
-  @media (max-width: 767px){
-
-    /* ---- hero: one quiet, full-screen typographic moment. No photo, no product —
-       the only way in is the Shop Now pill, which hands over to the store. ---- */
-    #home{
-      height: 100vh; min-height: 560px;
-      flex-direction: column; align-items: stretch; justify-content: flex-start;
-      background:
-        radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--alt-beige) 30%, transparent), transparent 70%),
-        var(--alt-white);
-    }
-    @supports (height: 100svh){ #home{ height: 100svh; } }
-    #home .ambient-light{ display: none; }
-
-    /* hairline gallery frame + a huge outlined monogram behind the type */
-    #home::after{
-      content: ""; position: absolute; z-index: 0; pointer-events: none;
-      inset: calc(var(--m-header-h) + 10px) 14px 14px 14px;
-      border: 1px solid var(--alt-border); border-radius: 30px;
-    }
-    #home::before{
-      content: "ALT"; position: absolute; z-index: 0; pointer-events: none;
-      right: -4vw; bottom: calc(var(--m-bottom-safe) + 9vh);
-      font-family: 'Space Grotesk', sans-serif; font-weight: 500; font-size: 52vw; line-height: .8; letter-spacing: -0.04em;
-      color: transparent; -webkit-text-stroke: 1px var(--alt-border);
-    }
-
-    #home > div.relative.z-10{
-      flex: 1; display: flex; flex-direction: column; align-items: stretch; min-height: 0;
-      padding: calc(var(--m-header-h) + 40px) calc(var(--m-gutter) + 14px) calc(var(--m-bottom-safe) - 4px);
-    }
-    /* the text column dissolves so eyebrow / headline / copy+CTA can be spread top, middle, bottom */
-    #home > div.relative.z-10 > div:first-child{ display: contents; }
-
-    #home .font-mono.uppercase{
-      font-size: var(--m-fs-eyebrow); letter-spacing: var(--m-ls-eyebrow); margin: 0;
-    }
-    #home .font-mono.uppercase::before{
-      content: ""; display: inline-block; width: 26px; height: 1px; background: currentColor;
-      vertical-align: middle; margin-right: 12px; opacity: .6;
-    }
-    #headline{
-      margin: auto 0;
-      font-size: clamp(2.6rem, 13.2vw, 3.6rem); line-height: 1; letter-spacing: -0.035em;
-    }
-    #headline .word:last-child{ color: transparent; -webkit-text-stroke: 1.2px var(--alt-black); }   /* the closing word is outlined */
-    #hero-subtext{
-      margin: 0 0 24px; max-width: 28ch;
-      font-size: var(--m-fs-body); line-height: var(--m-lh-body);
-    }
-    #home div:has(> #shop-now){ margin-top: 0; flex-direction: column; align-items: stretch; gap: 2px; }
-    #shop-now{
-      width: 100%; height: 60px; padding: 0 10px 0 28px; font-size: 16px;
-      display: flex; align-items: center; justify-content: space-between;
-    }
-    #shop-now::after{                  /* arrow disc (replaces the desktop glow) */
-      content: "\2192"; position: static; inset: auto; opacity: 1; filter: none; z-index: auto;
-      width: 42px; height: 42px; border-radius: 50%; background: var(--alt-white); color: var(--alt-black);
-      display: flex; align-items: center; justify-content: center; font-size: 20px;
-    }
-    #home a[href="collections.html"]{
-      align-self: center; display: inline-flex; align-items: center; min-height: 44px; padding: 0;
-      border-bottom: 0; text-decoration: underline; text-underline-offset: 6px; font-size: 14px; color: var(--alt-muted);
-    }
-
-    /* entrance: 600ms fade-up, shorter travel */
-    [data-enter]{ transform: translateY(16px); transition-duration: 0.6s; }
-    [data-enter].in{ transform: translateY(0); }
-  }
 </style>
 <link rel="stylesheet" href="tailwind.css">
 <link rel="stylesheet" href="header-transparent.css">
 <link rel="stylesheet" href="polish.css">
+<link rel="stylesheet" href="home-reveal.css" media="(max-width: 767px)">
+<link rel="preload" href="home-reveal-ribbon.jpg" as="image" media="(max-width: 767px)">
 </head>
 
-<body>
+<body class="alt-home reveal-full-width">
 
 <!-- ================================================================
      INITIAL LOADING SCREEN -- see loader.js/loader.css
@@ -446,7 +371,7 @@
   <div class="max-w-7xl mx-auto px-6 md:px-10 h-16 md:h-[72px] flex items-center justify-between">
 
     <!-- Logo -->
-    <a href="#home" class="font-display text-[15px] md:text-base font-medium tracking-tight">
+    <a href="#home" class="home-reveal-brand font-display text-[15px] md:text-base font-medium tracking-tight">
       AESTHETIC <span class="text-[var(--alt-muted)] font-normal">LIFESTYLE TOUCH</span>
     </a>
 
@@ -516,7 +441,7 @@
   <div class="ambient-light" style="width:640px; height:640px; top:-160px; left:-120px; background: radial-gradient(circle, rgba(201,194,180,0.35), transparent 70%);"></div>
   <div class="ambient-light" style="width:520px; height:520px; bottom:-140px; right:-100px; background: radial-gradient(circle, rgba(245,244,241,0.9), transparent 70%);"></div>
 
-  <div class="relative z-10 max-w-7xl w-full mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center pt-16">
+  <div class="home-desktop-content relative z-10 max-w-7xl w-full mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center pt-16">
 
     <!-- Text column -->
     <div class="lg:col-span-6 xl:col-span-6">
@@ -524,7 +449,7 @@
         Aesthetic Lifestyle Touch
       </p>
 
-      <h1 id="headline" class="font-display text-[2.6rem] leading-[1.05] sm:text-6xl md:text-[4.2rem] lg:text-[4.6rem] font-medium tracking-tight">
+      <h1 id="headline" data-cms="home.headline" class="font-display text-[2.6rem] leading-[1.05] sm:text-6xl md:text-[4.2rem] lg:text-[4.6rem] font-medium tracking-tight">
         <!-- Words wrapped individually by JS for stagger -->
         Designed to elevate everyday living.
       </h1>
@@ -537,9 +462,9 @@
 
       <div data-enter class="mt-10 flex items-center gap-6" style="transition-delay: 0.3s;">
         <button id="shop-now" class="btn-primary font-display bg-[var(--alt-black)] text-[var(--alt-white)] text-sm md:text-base font-medium tracking-wide px-9 py-4 md:px-10 md:py-[18px] rounded-full">
-          <span id="hero-cta-label">Shop Now</span>
+          <span id="hero-cta-label" data-cms="home.hero-button">Shop Now</span>
         </button>
-        <a href="collections.html" class="text-sm font-medium border-b border-[var(--alt-black)] pb-0.5 hover:opacity-60 transition-opacity">
+        <a href="collections.html" data-cms="home.view-collections" class="text-sm font-medium border-b border-[var(--alt-black)] pb-0.5 hover:opacity-60 transition-opacity">
           View Collections
         </a>
       </div>
@@ -558,7 +483,40 @@
     <span class="scroll-indicator"></span>
   </div>
 
+  <section class="home-reveal" id="home-reveal" aria-labelledby="home-reveal-title" hidden>
+    <div class="home-reveal-copy">
+      <p class="home-reveal-eyebrow" data-cms="home.reveal-label">The Reveal</p>
+      <h1 id="home-reveal-title" data-cms="home.reveal-headline">Uncover<br>what makes<br><em>life beautiful.</em></h1>
+      <p class="home-reveal-description" data-cms="home.reveal-description">Thoughtfully curated essentials for a more inspired lifestyle.</p>
+      <a class="home-reveal-cta" data-cms="home.reveal-button" href="collections.html">Explore Collection</a>
+    </div>
+  </section>
+
 </section>
+<div class="home-reveal-content" hidden>
+  <nav class="home-reveal-shortcuts" aria-label="Customer shortcuts">
+    <a href="store.html">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10h16l-2-6H6l-2 6Zm1 0v10h14V10M9 20v-6h6v6"/></svg>
+      Store
+    </a>
+    <a href="about.html">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg>
+      About
+    </a>
+    <a href="wishlist.html">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20S3 14.5 3 8.5C3 3.8 9 2.5 12 7c3-4.5 9-3.2 9 1.5 0 6-9 11.5-9 11.5Z"/></svg>
+      Wishlist
+    </a>
+  </nav>
+
+  <section class="home-reveal-editorial" id="home-reveal-editorial" aria-labelledby="home-reveal-editorial-title">
+    <div>
+      <p class="home-reveal-eyebrow" data-cms="home.trending-label">The edit</p>
+      <h2 id="home-reveal-editorial-title" data-cms="home.trending-title">Trending now</h2>
+      <a href="store.html?category=trending" data-cms="home.trending-link">Shop the edit</a>
+    </div>
+  </section>
+</div>
 </main>
 
 
@@ -582,34 +540,14 @@
   // 0. APPLY CMS-EDITED HERO CONTENT (falls back to the text already
   //    in the markup above when nothing has been saved from the CMS)
   // ============================================================
-  if (typeof websiteContent === "function"){
+  // text the owner edited in Admin -> Edit Website: apply to the hero now, before its words are wrapped and animated below
+  if (typeof applySiteContent === "function") applySiteContent(siteContentMap(), document.getElementById('hero-root'));
+  if (typeof websiteContent === "function" && !SiteContent.text("home.headline")){
     const wc = websiteContent();
     if (wc.heroHeadline) document.getElementById('headline').textContent = wc.heroHeadline;
     if (wc.heroSubtext) document.getElementById('hero-subtext').textContent = wc.heroSubtext;
     if (wc.heroCtaLabel) document.getElementById('hero-cta-label').textContent = wc.heroCtaLabel;
   }
-
-  // ============================================================
-  // 0-m. MOBILE: show only the first sentence of the hero subtext
-  //     (the full CMS text stays in the DOM data attribute and is
-  //     restored if the viewport grows past the mobile breakpoint)
-  // ============================================================
-  (function(){
-    const sub = document.getElementById('hero-subtext');
-    if (!sub) return;
-    const full = sub.textContent.replace(/\s+/g, ' ').trim();
-    sub.dataset.full = full;
-    const first = full.split(/\s[—–]\s/)[0].replace(/[,;:]+$/, '');
-    // own matchMedia: this inline script runs before the deferred mobile-ui.js
-    const isMobile = window.matchMedia('(max-width: 767px)');
-    function apply(){
-      sub.textContent = (isMobile.matches && first.length > 30 && first !== full)
-        ? first + (/[.!?]$/.test(first) ? '' : '.')
-        : full;
-    }
-    apply();
-    isMobile.addEventListener('change', apply);
-  })();
 
   // ============================================================
   // 0a. HERO FEATURED PRODUCTS — which 3 float in the hero composition
@@ -620,7 +558,8 @@
   function renderHeroFeatured(){
     const stage = document.getElementById('product-stage');
     const wc = (typeof websiteContent === "function") ? websiteContent() : {};
-    const ids = (wc.heroFeaturedProductIds && wc.heroFeaturedProductIds.length === 3) ? wc.heroFeaturedProductIds : [1, 2, 8];
+    // Admin -> Edit Website -> Home -> "Floating products" wins; then the older CMS pick; then the built-in three
+    const ids = SiteContent.heroProductIds() || ((wc.heroFeaturedProductIds && wc.heroFeaturedProductIds.length === 3) ? wc.heroFeaturedProductIds : [1, 2, 8]);
     const slots = [
       { cls: "drift-a", style: "width:46%; aspect-ratio:1/1.05; top:4%; left:6%;", rotate: -4 },
       { cls: "drift-b", style: "width:38%; aspect-ratio:0.85/1; top:38%; right:2%;", rotate: 5 },
@@ -629,7 +568,7 @@
     // Always end up with 3 real products: use the admin's picks where they
     // still exist, and fill any empty slot from the live catalog so the
     // hero composition is never left blank.
-    const chosen = ids.map(id => (id && typeof getProduct === "function") ? getProduct(id) : null);
+    const chosen = ids.map(id => (id && typeof getProduct === "function") ? (getProduct(id) || getProduct(idOf(id))) : null);
     const used = new Set(chosen.filter(Boolean).map(p => p.id));
     const pool = (typeof getStorefrontProducts === "function" ? getStorefrontProducts() : [])
       .filter(p => p.img && !used.has(p.id) && (p.badge === "New" || p.badge === "Trending" || (p.tags || []).includes("best-sellers")));
@@ -640,7 +579,7 @@
       const p = chosen[i];
       if (!p) return "";
       return `
-        <a href="product.html?id=${p.id}" class="float-card ${slot.cls}" style="display:block; ${slot.style} transform: rotate(${slot.rotate}deg);" aria-label="View ${escapeHTML(p.name)}">
+        <a href="product.html?id=${p.id}" data-hero-slot="${i}" data-id="${p.id}" class="float-card ${slot.cls}" style="display:block; ${slot.style} transform: rotate(${slot.rotate}deg);" aria-label="View ${escapeHTML(p.name)}">
           <img src="${thumb(p.img, 640)}" alt="${escapeHTML(p.name)}" loading="lazy" decoding="async" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
           <div class="fallback" style="display:none;">${escapeHTML(p.name)}</div>
         </a>

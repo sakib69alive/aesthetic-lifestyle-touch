@@ -442,9 +442,20 @@ function pushCustomerNotification(userId, { category, title, body, orderId, revi
 /* ================================================================
    VALIDATION SERVICE
    ================================================================ */
+/* Fraud shield without a server: the owner's block list lives in this browser. (With a server the same list is kept
+   there and enforced there — see server/routes/fraud.js.) Phone numbers are compared by their last 10 digits. */
+const LOCAL_BLOCKLIST_KEY = "alt_blocklist_v1";
+function localBlocklist(){ try { const l = JSON.parse(localStorage.getItem(LOCAL_BLOCKLIST_KEY) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+function blockValueKey(kind, value){ const v = String(value == null ? "" : value).trim(); return kind === "phone" ? v.replace(/\D/g, "").slice(-10) : v.toLowerCase(); }
+function isLocallyBlocked(phone, email){
+  const list = localBlocklist(), p = blockValueKey("phone", phone), e = blockValueKey("email", email);
+  return list.some(b => (b.kind === "phone" && p && b.value === p) || (b.kind === "email" && e && b.value === e));
+}
+
 function validateCheckoutPayload(payload){
   const errors = [];
   const c = payload.customer || {};
+  if (isLocallyBlocked(c.phone, c.email)) errors.push("We couldn't place this order. Please contact us if you think this is a mistake.");
   if (!c.name || !c.name.trim()) errors.push("Customer name is required.");
   if (!c.phone || !/^[0-9+\-\s]{7,}$/.test(c.phone.trim())) errors.push("A valid phone number is required.");
   const addr = payload.shippingAddress || {};

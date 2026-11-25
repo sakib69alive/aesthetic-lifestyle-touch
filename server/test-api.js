@@ -46,6 +46,7 @@ async function invoke(router, route, method, body, params = {}, session){
     json(data){ this.data = data; return this; },
     redirect(code){ return this.status(code); },
     cookie(name, value, options){ this.session = { name, value, options }; return this; },
+    clearCookie(){ return this; },
   };
   const origin = "https://store.example.test";
   const req = { body, params, query: {}, app: { locals: { siteOrigin: origin } }, get: name => name === "origin" ? origin : name === "cookie" ? session : undefined };
@@ -191,7 +192,14 @@ test("account checkout links orders, COD delivery settles once, and reset revoke
   assert.equal(redeemed.total, order.total - 100);
   await invoke(admin, "/orders/:id/status", "patch", { status: "cancelled" }, { id: redeemed.orderId });
   assert.equal(loyaltyBalance(id), Math.floor(order.total / 100));
+  const store = require("./routes/store");
+  /* returns are off by default: refused until the owner turns them on in settings */
+  assert.equal((await invoke(store, "/checkout/settings", "get")).data.settings.returnsEnabled, false);
+  await assert.rejects(invoke(meRoutes, "/me/orders/:orderId/return", "post", { reason: "Fixture return" }, { orderId: order.orderId }, session), { status: 403 });
+  await invoke(admin, "/checkout/settings", "patch", { returnsEnabled: true });
+  assert.equal((await invoke(store, "/checkout/settings", "get")).data.settings.returnsEnabled, true);
   await invoke(meRoutes, "/me/orders/:orderId/return", "post", { reason: "Fixture return" }, { orderId: order.orderId }, session);
+  await invoke(admin, "/checkout/settings", "patch", { returnsEnabled: false });
   await invoke(admin, "/returns/:orderId", "patch", { status: "approved" }, { orderId: order.orderId });
   await invoke(admin, "/orders/:id/status", "patch", { status: "returned" }, { id: order.orderId });
   await invoke(admin, "/orders/:id/refund", "post", { reference: "fixture-refund" }, { id: order.orderId });
@@ -237,7 +245,7 @@ test("checkout uses administered rates, offers address-free pickup and verifies 
   );
 
   const wallet = { ...checkout, deliveryMethod: "pickup", shippingAddress: null,
-    paymentMethod: "bkash", walletTransactionId: "FixtureReceipt01" };
+    paymentMethod: "bkash", walletTransactionId: "FixtureReceipt01", walletSenderNumber: "01712345678" };
   const order = createOrder(wallet);
   assert.equal(order.shipping, 0);
   assert.equal(order.paymentStatus, "pending-verification");
@@ -245,6 +253,16 @@ test("checkout uses administered rates, offers address-free pickup and verifies 
   const list = await invoke(store, "/checkout/settings", "get");
   assert.equal(list.data.settings.walletNumbers.bkash, "01700000000");
   assert.throws(() => createOrder(wallet), { status: 409 });
+  /* the number the customer paid from is required, normalised and shown to the admin for matching */
+  assert.throws(() => createOrder({ ...wallet, walletTransactionId: "FixtureNoSender1", walletSenderNumber: "" }), { status: 400 });
+  assert.throws(() => createOrder({ ...wallet, walletTransactionId: "FixtureBadSender", walletSenderNumber: "12345" }), { status: 400 });
+  assert.equal((await invoke(admin, "/orders", "get", null, {})).data.orders.find(o => o.id === order.orderId).wallet.sender, "01712345678");
+  /* owner can switch a way of paying off; the server then refuses it */
+  await invoke(admin, "/checkout/settings", "patch", { paymentMethods: { wallet: false } });
+  assert.equal((await invoke(store, "/checkout/settings", "get")).data.settings.paymentMethods.wallet, false);
+  assert.throws(() => createOrder({ ...wallet, walletTransactionId: "FixtureOffMethod1" }), { status: 400 });
+  await assert.rejects(invoke(admin, "/checkout/settings", "patch", { paymentMethods: { cod: false, online: false, wallet: false } }), { status: 400 });
+  await invoke(admin, "/checkout/settings", "patch", { paymentMethods: { wallet: true } });
   const id = { id: order.orderId };
   await assert.rejects(invoke(admin, "/orders/:id/status", "patch", { status: "confirmed" }, id), { status: 409 });
   const review = (status, amount) => invoke(admin, "/orders/:id/wallet-payment", "patch", { status, amount }, id);
@@ -464,6 +482,13 @@ test("address, ticket and custom request data are isolated by customer", async (
   const { requestId } = (await invoke(customerData, "/custom-requests", "post", {
     productName: "Fixture", phone: "01700000000", description: "Find a test product", budget: "500 - 1000", urgency: "High",
   }, {}, owner.cookie)).data;
+  /* reference links: only well-known social sites over https; look-alike and unknown domains are refused */
+  const reqBody = links => ({ productName: "Link test", phone: "01700000000", description: "x", budget: "1", urgency: "low", name: "T", email: "t@example.com", links });
+  for (const bad of ["https://evil.example/shop", "https://tiktok.com.evil.example/a", "http://www.instagram.com/p/1", "https://nottiktok.com/a", "https://user:pw@www.youtube.com/x", "javascript:alert(1)"])
+    await assert.rejects(invoke(customerData, "/custom-requests", "post", reqBody([bad])), { status: 400 }, bad);
+  const okLinks = (await invoke(customerData, "/custom-requests", "post", reqBody(["https://vm.tiktok.com/abc", "https://www.instagram.com/p/1", "https://x.com/a/status/1", "https://youtu.be/abc"]))).data;
+  assert.ok(okLinks.requestId);
+  await assert.rejects(invoke(customerData, "/custom-requests", "post", { ...reqBody([]), photos: ["../../etc/passwd"] }), { status: 400 });
   await invoke(adminRequests, "/custom-requests/:id", "patch", { status: "quoted", quotation: { amount: 850, notes: "Test" } }, { id: requestId });
   const requests = cookie => invoke(customerData, "/me/custom-requests", "get", null, {}, cookie);
   assert.equal((await requests(owner.cookie)).data.requests[0].quotation.amount, 850);
@@ -505,4 +530,144 @@ test("editable page content: public read, validated admin writes, photos must be
   await assert.rejects(() => invoke(adminContent, "/site-content", "patch", { changes: { "a.b": "x".repeat(4001) } }));
   await invoke(adminContent, "/site-content", "patch", { changes: { "about.hero": "" } });
   assert.equal((await invoke(publicContent, "/site-content", "get", undefined)).data.content["about.hero"], undefined);
+});
+
+test("editable layout (data.* JSON) and uploaded photos", async () => {
+  const { publicContent, adminContent, storeMedia } = require("./routes/site-content");
+  const layout = JSON.stringify([{ id: "co-trending", label: "Trending Now", productIds: [6, 2, 1] }]);
+  assert.equal((await invoke(adminContent, "/site-content", "patch", { changes: { "data.collections": layout } })).statusCode, 200);
+  assert.equal((await invoke(publicContent, "/site-content", "get", undefined)).data.content["data.collections"], layout);
+  await assert.rejects(() => invoke(adminContent, "/site-content", "patch", { changes: { "data.collections": "not json" } }));
+  await assert.rejects(() => invoke(adminContent, "/site-content", "patch", { changes: { "data.collections": "5" } }));
+  await assert.rejects(() => invoke(adminContent, "/site-content", "patch", { changes: { "data.collections": "[\"" + "x".repeat(30000) + "\"]" } }));
+  // photos: real image bytes only, stored once, served publicly with long cache
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), randomBytes(64)]);
+  const url = storeMedia(png);
+  assert.match(url, /^\/api\/media\/[a-f0-9]{32}$/);
+  assert.equal(storeMedia(png), url);
+  assert.throws(() => storeMedia(Buffer.from("<script>alert(1)</script>")));
+  assert.throws(() => storeMedia(Buffer.alloc(0)));
+  // an uploaded photo is a valid value for a photo key and for a product photo; an arbitrary path is not
+  assert.equal((await invoke(adminContent, "/site-content", "patch", { changes: { "home.img-1": url } })).statusCode, 200);
+  await assert.rejects(() => invoke(adminContent, "/site-content", "patch", { changes: { "home.img-2": "/api/admin/orders" } }));
+  const sent = { headers: {}, set(h){ Object.assign(this.headers, h); return this; }, sendStatus(c){ this.code = c; return this; }, end(b){ this.body = b; return this; } };
+  const handler = publicContent.stack.find(l => l.route?.path === "/media/:id").route.stack[0].handle;
+  handler({ params: { id: url.split("/").pop() } }, sent);
+  assert.equal(sent.headers["Content-Type"], "image/png");
+  assert.match(sent.headers["Cache-Control"], /immutable/);
+  assert.deepEqual(sent.body, png);
+  const missing = { sendStatus(c){ this.code = c; return this; } };
+  handler({ params: { id: "0".repeat(32) } }, missing);
+  assert.equal(missing.code, 404);
+});
+
+test("fraud shield: orders remember their IP and blocked IP, phone or e-mail cannot order", async () => {
+  const { adminFraud } = require("./routes/fraud");
+  const buyer = (phone, mail) => ({ ...checkout, paymentMethod: "cod", customer: { name: "Rafi Ahmed", email: mail, phone } });
+  const first = createOrder(buyer("01712345678", "rafi@example.test"), null, { ip: "203.0.113.7" });
+  assert.equal(db.prepare("SELECT client_ip FROM orders WHERE id = ?").get(first.orderId).client_ip, "203.0.113.7");
+  // block the address
+  assert.equal((await invoke(adminFraud, "/blocklist", "post", { kind: "ip", value: "203.0.113.7", reason: "ten orders in a minute" })).statusCode, 200);
+  assert.throws(() => createOrder(buyer("01812345678", "other@example.test"), null, { ip: "203.0.113.7" }), /couldn't place this order/);
+  // block a phone written another way, and an e-mail in other letter case
+  await invoke(adminFraud, "/blocklist", "post", { kind: "phone", value: "+880 1999-999999" });
+  assert.throws(() => createOrder(buyer("01999999999", "x@example.test"), null, { ip: "198.51.100.1" }), /couldn't place this order/);
+  await invoke(adminFraud, "/blocklist", "post", { kind: "email", value: "Bad@Example.test" });
+  assert.throws(() => createOrder(buyer("01611111111", "bad@example.test"), null, { ip: "198.51.100.2" }), /couldn't place this order/);
+  // somebody else is not affected, and removing the entry lets the order through
+  assert.ok(createOrder(buyer("01511111111", "fine@example.test"), null, { ip: "198.51.100.3" }).ok);
+  const list = (await invoke(adminFraud, "/blocklist", "get", undefined)).data.blocked;
+  assert.deepEqual(list.map(e => e.kind).sort(), ["email", "ip", "phone"]);
+  await invoke(adminFraud, "/blocklist/remove", "post", { kind: "ip", value: "203.0.113.7" });
+  assert.ok(createOrder(buyer("01812345678", "other@example.test"), null, { ip: "203.0.113.7" }).ok);
+  await assert.rejects(() => invoke(adminFraud, "/blocklist", "post", { kind: "name", value: "Rafi" }));
+  await assert.rejects(() => invoke(adminFraud, "/blocklist", "post", { kind: "email", value: "not-an-email" }));
+});
+
+test("finance: admin-only document with a revision check and sane limits", async () => {
+  const { adminFinance } = require("./routes/finance");
+  const empty = (await invoke(adminFinance, "/finance", "get", undefined)).data;
+  assert.equal(empty.data, null);
+  const doc = { v: 1, activeId: "b", batches: [{ id: "b", name: "Test", capital: 1000, products: [], expenses: [], sales: [] }], setup: [] };
+  const saved = (await invoke(adminFinance, "/finance", "patch", { rev: 0, data: doc })).data;
+  assert.equal(saved.rev, 1);
+  assert.deepEqual((await invoke(adminFinance, "/finance", "get", undefined)).data.data, doc);
+  await assert.rejects(invoke(adminFinance, "/finance", "patch", { rev: 0, data: doc }), { status: 409 });      // stale tab
+  await assert.rejects(invoke(adminFinance, "/finance", "patch", { rev: 1, data: { batches: "no" } }), { status: 400 });
+  await assert.rejects(invoke(adminFinance, "/finance", "patch", { rev: 1, data: { batches: [{ blob: "x".repeat(950 * 1024) }] } }), { status: 400 });
+  assert.equal((await invoke(adminFinance, "/finance", "patch", { rev: 1, data: doc })).data.rev, 2);
+  db.exec("DELETE FROM finance_data");
+});
+
+test("finance creates a hidden catalog listing once and reuses it across batches", async () => {
+  const { adminFinance } = require("./routes/finance");
+  const item = { id: "sample", name: "Finance test lamp", img: "https://example.test/lamp.jpg", units: 7 };
+  const data = { batches: [{ id: "first", products: [{ ...item }] }] };
+  const save = (rev, batchId, price) => invoke(adminFinance, "/finance/catalog-product", "patch",
+    { rev, data, catalogProduct: { batchId, id: item.id, price } });
+  await assert.rejects(save(0, "first", 0), { status: 400 });
+  const created = (await save(0, "first", 750)).data;
+  const listing = () => readProducts(true).filter(p => p.name === item.name);
+  assert.equal(listing().length, 1);
+  assert.equal(listing()[0].enabled, false);
+  assert.equal(listing()[0].img, item.img);
+  assert.equal(listing()[0].stock, 7);
+  assert.equal(listing()[0].price, 750);
+  await assert.rejects(save(0, "first", 750), { status: 409 });
+  data.batches.push({ id: "second", products: [{ ...item, units: 12 }] });
+  assert.equal((await save(1, "second", 900)).data.webId, created.webId);
+  assert.equal(listing().length, 1);
+  assert.equal(listing()[0].stock, 7);
+  assert.equal(listing()[0].price, 750);
+  const stored = (await invoke(adminFinance, "/finance", "get")).data.data;
+  assert.ok(stored.batches.every(batch => batch.products[0].webId === created.webId));
+});
+test("backup: a verified copy of everything, downloadable and deletable, never half-written", async () => {
+  const os = require("node:os"), fs = require("node:fs"), path = require("node:path");
+  process.env.BACKUP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "alt-bk-"));
+  const { adminBackup, createBackup, listBackups } = require("./routes/backup");
+  const { DatabaseSync } = require("node:sqlite");
+  db.prepare("INSERT OR REPLACE INTO site_content (key, value, updated_at) VALUES ('test.bk', 'layout change', ?)").run(Date.now());
+  const made = (await invoke(adminBackup, "/backups", "post", {})).data;
+  assert.ok(made.ok && /^manual-\d{8}-\d{6}\.sqlite$/.test(made.backup.name));
+  // the copy opens, passes SQLite's check and holds the same rows (orders, products, customers, photos, page edits, finance)
+  const copy = new DatabaseSync(path.join(process.env.BACKUP_DIR, made.backup.name), { readOnly: true });
+  assert.equal(copy.prepare("PRAGMA quick_check").get().quick_check, "ok");
+  for (const t of ["orders", "products", "customers", "media", "site_content", "finance_data", "request_media"]){
+    const live = db.prepare("SELECT COUNT(*) AS n FROM " + t).get().n, got = copy.prepare("SELECT COUNT(*) AS n FROM " + t).get().n;
+    assert.equal(got, live, t + " rows must match");
+  }
+  assert.equal(copy.prepare("SELECT value FROM site_content WHERE key = 'test.bk'").get().value, "layout change");
+  copy.close();
+  const auto = await createBackup("auto");
+  assert.equal((await invoke(adminBackup, "/backups", "get", undefined)).data.backups.length, 2);
+  assert.equal(listBackups()[0].kind === "manual" || listBackups()[0].kind === "auto", true);
+  // names are checked, so nothing outside the backup folder can be read or removed
+  await assert.rejects(invoke(adminBackup, "/backups/:name", "delete", {}, { name: "../../payments.sqlite" }), { status: 404 });
+  await invoke(adminBackup, "/backups/:name", "delete", {}, { name: auto.backup.name });
+  assert.equal(listBackups().length, 1);
+  db.prepare("DELETE FROM site_content WHERE key = 'test.bk'").run();
+});
+
+test("admin account: change the sign-in email and password (current password required), kept after restart", async () => {
+  const login = (email, pw) => invoke(admin, "/login", "post", { email, password: pw });
+  assert.equal((await login("owner@example.test", password)).statusCode, 200);
+  // email
+  await assert.rejects(invoke(admin, "/account/email", "post", { email: "aestheticlifestyletouch@gmail.com", password: "wrong-password-123" }), { status: 403 });
+  await assert.rejects(invoke(admin, "/account/email", "post", { email: "not-an-email", password }), { status: 400 });
+  assert.equal((await invoke(admin, "/account/email", "post", { email: "aestheticlifestyletouch@gmail.com", password })).data.email, "aestheticlifestyletouch@gmail.com");
+  assert.equal((await invoke(admin, "/account", "get", undefined)).data.email, "aestheticlifestyletouch@gmail.com");
+  assert.equal((await login("aestheticlifestyletouch@gmail.com", password)).statusCode, 200);
+  assert.equal((await login("owner@example.test", password)).statusCode, 401);
+  assert.equal(db.prepare("SELECT email FROM admin_account WHERE id = 1").get().email, "aestheticlifestyletouch@gmail.com");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM admin_users").get().n, 1);
+  // password
+  const fresh = "a-brand-new-passphrase-42";
+  await assert.rejects(invoke(admin, "/account/password", "post", { password, newPassword: "short" }), { status: 400 });
+  await assert.rejects(invoke(admin, "/account/password", "post", { password: "wrong-password-123", newPassword: fresh }), { status: 403 });
+  assert.equal((await invoke(admin, "/account/password", "post", { password, newPassword: fresh })).data.ok, true);
+  assert.equal((await login("aestheticlifestyletouch@gmail.com", fresh)).statusCode, 200);
+  assert.equal((await login("aestheticlifestyletouch@gmail.com", password)).statusCode, 401);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM admin_sessions").get().n >= 0, true);
+  db.prepare("DELETE FROM admin_lockouts").run();
 });

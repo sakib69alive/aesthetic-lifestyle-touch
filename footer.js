@@ -52,6 +52,8 @@ function initSiteFooter(){
     { label: "Account",  href: (typeof Auth !== "undefined" && Auth.currentUser()) ? "dashboard.html" : "account.html" },
     { label: "Request a Product", href: "request-product.html" },
   ];
+  /* return links/badges only show once the owner has turned returns on (see config.js) */
+  const RETURNS_ON = (() => { try { return localStorage.getItem("alt_returns_on") === "1"; } catch (e) { return false; } })();
   const SUPPORT_LINKS = [
     { label: "Help Center",        href: "about.html#faq" },
     { label: "Shipping Information", soon: true },
@@ -62,6 +64,7 @@ function initSiteFooter(){
     { label: "Terms & Conditions", href: "terms.html" },
     { label: "Contact Support",    href: "contact.html" },
   ];
+  const SUPPORT_SHOWN = SUPPORT_LINKS.filter(l => RETURNS_ON || l.label !== "Returns & Refunds");
 
   const SOCIALS = [
     { label: "Instagram", icon: `<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.5"/><circle cx="17" cy="7" r="1" fill="currentColor" stroke="none"/>` },
@@ -74,7 +77,7 @@ function initSiteFooter(){
 
   const PAYMENTS = ["Visa", "Mastercard", "American Express", "bKash", "Nagad", "Rocket", "Cash on Delivery"];
 
-  const TRUST = [
+  const TRUST_ALL = [
     { label: "Secure Checkout",           icon: `<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>` },
     { label: "Encrypted Payments",        icon: `<path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>` },
     { label: "Fast Delivery",             icon: `<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.4"/><circle cx="17.5" cy="18" r="1.4"/>` },
@@ -82,6 +85,7 @@ function initSiteFooter(){
     { label: "Verified Store",            icon: `<path d="M20 6L9 17l-5-5"/>` },
     { label: "Premium Customer Support",  icon: `<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.9.4-1.4 1-1.4 2.2M12 17h.01"/>` },
   ];
+  const TRUST = TRUST_ALL.filter(t => RETURNS_ON || t.label !== "Easy Returns");
 
   /* ---------------- link list renderer (shared by all 3 groups) ---------------- */
   function linkListHTML(links){
@@ -113,12 +117,14 @@ function initSiteFooter(){
   /* Contact / payments / trust: two-column blocks on desktop (unchanged),
      accordions in one continuous list with the link groups on mobile —
      one long stack of open blocks was what made the footer ~1,900px tall. */
+  // contact details can be edited in Admin -> Edit Website -> Footer & contact info
+  const siteInfo = (key, fallback) => (typeof SiteContent !== "undefined" && SiteContent.text(key)) || fallback;
   const contactBodyHTML = `
     <div class="space-y-2 text-sm text-[var(--alt-muted)]">
-      <p>Email: <span style="color:var(--alt-black)">${escapeHTML((wc && wc.contactEmail) || "aestheticlifestyletouch@gmail.com")}</span></p>
-      <p>Phone: <span style="color:var(--alt-black)">${escapeHTML((wc && wc.contactPhone) || "01313667726")}</span></p>
-      <p>Hours: <span style="color:var(--alt-black)">Sat–Thu, 10am–7pm (GMT+6)</span></p>
-      <p>Address: <span style="color:var(--alt-black)">Dhaka, Bangladesh</span></p>
+      <p>Email: <span style="color:var(--alt-black)">${escapeHTML(siteInfo("site.email", (wc && wc.contactEmail) || "aestheticlifestyletouch@gmail.com"))}</span></p>
+      <p>Phone: <span style="color:var(--alt-black)">${escapeHTML(siteInfo("site.phone", (wc && wc.contactPhone) || "01313667726"))}</span></p>
+      <p>Hours: <span style="color:var(--alt-black)">${escapeHTML(siteInfo("site.hours", "Sat–Thu, 10am–7pm (GMT+6)"))}</span></p>
+      <p>Address: <span style="color:var(--alt-black)">${escapeHTML(siteInfo("site.address", "Dhaka, Bangladesh"))}</span></p>
     </div>`;
 
   const middleHTML = isDesktop ? `
@@ -219,7 +225,7 @@ function initSiteFooter(){
 
   /* ---------------- fill dynamic bits ---------------- */
   document.getElementById("ft-groups").innerHTML =
-    groupHTML("Shop", SHOP_LINKS) + groupHTML("Company", COMPANY_LINKS) + groupHTML("Customer Support", SUPPORT_LINKS)
+    groupHTML("Shop", SHOP_LINKS) + groupHTML("Company", COMPANY_LINKS) + groupHTML("Customer Support", SUPPORT_SHOWN)
     + (isDesktop ? "" :
         accordionHTML("Contact", `<div class="ft-group-body">${contactBodyHTML}</div>`)
       + accordionHTML("Payment Methods", `<div class="ft-group-body"><div class="flex flex-wrap gap-2" id="ft-payment-row"></div></div>`)

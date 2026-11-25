@@ -572,9 +572,9 @@
           <div class="rounded-2xl p-4 mb-4" style="background:var(--alt-surface);">
             <p class="text-sm font-medium mb-1">Send <span id="wallet-amount-hint"></span> via <span id="wallet-method-name"></span> to:</p>
             <p class="font-mono text-base tracking-wide" id="wallet-send-number">—</p>
-            <p class="text-xs text-[var(--alt-muted)] mt-2">After sending, enter the Transaction ID you received below. We verify it manually before confirming your order.</p>
+            <p class="text-xs text-[var(--alt-muted)] mt-2">After sending, enter the Transaction ID and the mobile number you paid from. We match both with our wallet app before confirming your order.</p>
           </div>
-          <label class="field-label" for="wallet-number">Your Wallet Number</label>
+          <label class="field-label" for="wallet-number">The number you paid from</label>
           <input id="wallet-number" class="field-input max-w-xs" type="tel" placeholder="01XXXXXXXXX">
           <p class="field-error" data-error-for="wallet-number">Enter the number linked to this wallet.</p>
           <label class="field-label mt-4" for="wallet-txn">Transaction ID</label>
@@ -768,7 +768,7 @@
      ================================================================ -->
 <div id="reward-popup-backdrop">
   <div id="reward-popup-panel">
-    <p class="font-mono text-xs tracking-[0.2em] text-[var(--alt-muted)] uppercase mb-1">🎉 Congratulations</p>
+    <p class="font-mono text-xs tracking-[0.2em] text-[var(--alt-muted)] uppercase mb-1"> Congratulations</p>
     <h3 id="reward-popup-title" class="font-display text-xl font-medium mb-5">You received a Mystery Reward!</h3>
     <div id="reward-popup-card" class="sc-card"></div>
     <button id="reward-popup-continue" style="display:none;">Continue</button>
@@ -1032,7 +1032,7 @@ document.getElementById("shipping-continue-btn").addEventListener("click", () =>
    PAYMENT STEP — method cards, conditional fields
    ================================================================ */
 function renderPaymentCards(){
-  document.getElementById("payment-cards").innerHTML = PAYMENT_METHODS.map(m => `
+  document.getElementById("payment-cards").innerHTML = PAYMENT_METHODS.filter(m => !m.hidden).map(m => `
     <button type="button" class="select-card flex flex-col items-center gap-2 text-center ${m.id === checkoutState.payment ? "selected" : ""} ${m.disabled ? "disabled" : ""}" data-method="${m.id}" ${m.disabled ? "disabled" : ""}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--alt-black)" stroke-width="1.5">${m.icon}</svg>
       <span class="text-xs font-medium">${m.label}${m.disabled ? ` <span class="font-mono text-[9px] text-[var(--alt-muted)] block">(Future)</span>` : ""}</span>
@@ -1311,6 +1311,7 @@ async function createServerOrder(payload, method){
     deliveryMethod: payload.deliveryMethod,
     paymentMethod: method.group === "online" ? "online" : method.group === "wallet" ? method.id : "cod",
     walletTransactionId: method.group === "wallet" ? ((payload.paymentVerification && payload.paymentVerification.customerTxnId) || "") : undefined,
+    walletSenderNumber: method.group === "wallet" ? ((payload.paymentVerification && payload.paymentVerification.walletNumber) || "") : undefined,
     points: payload.redeemedPoints || 0,
     couponCode: payload.coupon || "",
     notes: payload.notes || "",
@@ -1544,8 +1545,15 @@ async function loadServerCheckoutSettings(){
       if (!DELIVERY_METHODS.some(m => m.id === checkoutState.delivery) && DELIVERY_METHODS.length) checkoutState.delivery = DELIVERY_METHODS[0].id;
       serverCheckout.threshold = s.freeShippingThreshold;
       serverCheckout.wallets = s.walletNumbers || {};
+      serverCheckout.payOn = s.paymentMethods || { cod: true, online: true, wallet: true };
       serverCheckout.loaded = true;
-      PAYMENT_METHODS.forEach(m => { if (m.group === "wallet") m.disabled = !serverCheckout.wallets[m.id]; });
+      /* the owner decides in Admin > Settings which ways of paying are offered */
+      PAYMENT_METHODS.forEach(m => {
+        if (m.group === "wallet") m.disabled = !serverCheckout.wallets[m.id];
+        if (m.group === "wallet" || m.group === "online" || m.group === "cod") m.hidden = serverCheckout.payOn[m.group] === false;
+      });
+      const firstOpen = PAYMENT_METHODS.find(m => !m.disabled && !m.hidden);
+      if (firstOpen && PAYMENT_METHODS.some(m => m.id === checkoutState.payment && (m.disabled || m.hidden))) checkoutState.payment = firstOpen.id;
     }
   } catch (e) { /* keep the built-in defaults */ }
   if (Auth.isLoggedIn()){

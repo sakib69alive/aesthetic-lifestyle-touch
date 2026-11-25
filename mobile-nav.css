@@ -34,11 +34,11 @@
 
 /* ================= FULL-SCREEN MENU ================= */
 #mnav-overlay{
-  --menu-paper: #f8f6f0;
-  --menu-ink: #22201c;
-  --menu-muted: #625c51;
-  --menu-line: #ded8ca;
-  --menu-accent: #eee7d8;
+  --menu-paper: #ffffff;
+  --menu-ink: #141414;
+  --menu-muted: #606060;
+  --menu-line: #e2e2e2;
+  --menu-accent: #f2f2f2;
   position: fixed; inset: 0;
   width: 100%; height: 100%; max-width: none; max-height: none;
   margin: 0; padding: 0; border: 0;
@@ -50,11 +50,11 @@
 #mnav-overlay[open]{ animation: mnav-enter .24s ease-out; }
 @keyframes mnav-enter{ from{ opacity: 0; transform: translateY(8px); } }
 :root[data-theme="dark"] #mnav-overlay{
-  --menu-paper: #191815;
-  --menu-ink: #f4efe6;
-  --menu-muted: #bbb09e;
-  --menu-line: #403a30;
-  --menu-accent: #312b22;
+  --menu-paper: #111111;
+  --menu-ink: #fafafa;
+  --menu-muted: #b8b8b8;
+  --menu-line: #343434;
+  --menu-accent: #252525;
 }
 .mnav-panel{
   box-sizing: border-box;
@@ -80,7 +80,7 @@
 }
 .mnav-brand img{
   flex: none; padding: 5px; border-radius: 50%;
-  background: #f5f0e3; border: 1px solid var(--menu-line);
+  background: #ffffff; border: 1px solid var(--menu-line);
 }
 .mnav-brand small{
   display: block; margin-top: 5px;
@@ -100,12 +100,20 @@
   letter-spacing: -.04em;
   color: var(--menu-ink);
 }
+.mnav-link, .mnav-quick-link{
+  corner-shape: squircle;
+  background: var(--menu-paper);
+  border: 1px solid var(--menu-line);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 5%), 0 5px 14px rgb(0 0 0 / 4%);
+}
+.mnav-link{ border-radius: 19px; }
+.mnav-link + .mnav-link{ margin-top: 6px; }
 .mnav-link[aria-current="page"]{
-  background: var(--menu-accent);
-  border-color: transparent; border-radius: 8px;
+  background: var(--menu-ink); color: var(--menu-paper);
+  border-color: transparent; box-shadow: 0 4px 12px rgb(0 0 0 / 16%);
 }
 .mnav-link svg{ flex: none; color: var(--menu-muted); }
-.mnav-link[aria-current="page"] svg{ color: var(--menu-ink); }
+.mnav-link[aria-current="page"] svg{ color: currentColor; }
 .mnav-quick{
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -114,7 +122,7 @@
 .mnav-quick-link{
   display: flex; align-items: center;
   min-height: 46px; padding: 8px 11px;
-  border: 1px solid var(--menu-line); border-radius: 8px;
+  border-radius: 16px;
   color: var(--menu-ink);
   font: 500 13px/1.25 Inter, sans-serif;
   text-align: left;
@@ -140,48 +148,46 @@
 }
 .mnav-theme[aria-pressed="true"] .mnav-switch::before{ transform: translateX(14px); }
 #mnav-overlay :is(a, button):focus-visible{ outline: 2px solid var(--menu-muted); outline-offset: -3px; }
-#mnav-overlay :is(.mnav-close, .mnav-link, .mnav-quick-link):active{ background: var(--menu-accent); }
+#mnav-overlay :is(.mnav-close, .mnav-link:not([aria-current="page"]), .mnav-quick-link):active{ background: var(--menu-accent); }
 
 .theme-label-dark{ display: none; }
 :root[data-theme="dark"] .theme-label-light{ display: none; }
 :root[data-theme="dark"] .theme-label-dark{ display: inline; }
 
 /* ================= BOTTOM DOCK (phones) =================
-   An edge-to-edge dock instead of a floating pill: a hairline on top, six equal tabs,
+   An edge-to-edge dock instead of a floating pill: a hairline on top, five equal tabs,
    micro labels in the site's mono face, and a short ink rule on the top edge marking
    the current tab. It slides away while you scroll down and returns on the way up.
    Colours come from the theme tokens, so light and dark need no special cases. */
 #mnav-bottombar{
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 80;
-  display: grid; grid-template-columns: repeat(6, 1fr);
-  padding: 0 2px var(--sab);
+  position: fixed; left: max(8px, var(--sal)); right: max(8px, var(--sar)); bottom: calc(6px + var(--sab)); z-index: 80;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 0 4px;
   background: var(--alt-white);
-  border-top: 1px solid var(--alt-border);
+  border: 1px solid var(--alt-border);
+  border-radius: 22px;
+  box-shadow: 0 3px 16px rgb(0 0 0 / 10%);
   transition: transform 0.38s cubic-bezier(0.16,1,0.3,1);
 }
-#mnav-bottombar.mnav-bb-hidden{ transform: translateY(100%); }
+#mnav-bottombar.mnav-bb-hidden{ transform: translateY(calc(100% + 8px + var(--sab))); }
 .mnav-bb-item{
   position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 6px; height: 58px; padding: 0;
+  gap: 3px; height: 58px; padding: 0;
   background: none; border: 0; color: var(--alt-muted);
   -webkit-tap-highlight-color: transparent;
   transition: color 0.2s ease;
 }
-.mnav-bb-item::before{
-  content: ""; position: absolute; top: -1px; left: 50%;
-  width: 22px; height: 2px; margin-left: -11px;
-  background: var(--alt-black); border-radius: 0 0 2px 2px;
-  transform: scaleX(0); transform-origin: center;
-  transition: transform 0.28s cubic-bezier(0.16,1,0.3,1);
-}
 .mnav-bb-item.active{ color: var(--alt-black); }
-.mnav-bb-item.active::before{ transform: scaleX(1); }
-.mnav-bb-icon{ position: relative; display: flex; }
+.mnav-bb-icon{
+  position: relative; display: grid; place-items: center;
+  min-width: 40px; height: 27px; border-radius: 999px;
+}
+.mnav-bb-item.active .mnav-bb-icon{ background: var(--alt-black); color: var(--alt-white); }
 .mnav-bb-icon svg{ width: 22px; height: 22px; stroke-width: 1.5; transition: transform 0.18s ease, stroke-width 0.2s ease; }
 .mnav-bb-item.active .mnav-bb-icon svg{ stroke-width: 1.9; }
 .mnav-bb-item:active .mnav-bb-icon svg{ transform: scale(0.86); }
-.mnav-bb-label{ font: 500 8.5px/1 'JetBrains Mono', monospace; letter-spacing: 0.09em; text-transform: uppercase; }
+.mnav-bb-label{ font: 500 11px/1.15 Inter, system-ui, sans-serif; letter-spacing: 0; }
 .mnav-bb-badge{
   position: absolute; top: -6px; right: -10px;
   min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
@@ -195,7 +201,7 @@
 /* Keep page content and transient toasts clear of the floating bar / product mobile-bar */
 @media (max-width: 767px){
   #toast, #cart-toast{ bottom: calc(76px + var(--sab)) !important; }
-  body:has(#mnav-bottombar){ padding-bottom: calc(58px + var(--sab)); }
+  body:has(#mnav-bottombar){ padding-bottom: calc(72px + var(--sab)); }
   #scroll-to-top{ bottom: calc(76px + var(--sab)) !important; }
 }
 @media (min-width: 768px){
@@ -234,3 +240,8 @@
   .mnav-trigger.open .mnav-bar:nth-child(3){ transform: translateY(-3.8px) rotate(-45deg); }
 
 }
+
+/* wishlist sits next to the menu button; the bottom bar has room for Collections */
+.mnav-heart{ position:relative; display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; margin-right:2px; color:var(--alt-black); }
+.mnav-heart .mnav-bb-badge{ position:absolute; top:4px; right:2px; }
+@media (min-width:768px){ .mnav-heart{ display:none; } }

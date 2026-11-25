@@ -248,6 +248,7 @@ meRoutes.get("/me/returns", (req, res) => {
 
 meRoutes.post("/me/orders/:orderId/return", requireOrigin, (req, res) => {
   const customer = signedIn(req);
+  requireInput(require("../checkout-settings").checkoutSettings().returnsEnabled, "Returns are not available right now.", 403);
   const reason = field(req.body?.reason, 1000, "return reason");
   atomic(() => {
     const order = db.prepare(`SELECT status, payment_status, delivered_at FROM customer_orders JOIN orders ON orders.id = order_id

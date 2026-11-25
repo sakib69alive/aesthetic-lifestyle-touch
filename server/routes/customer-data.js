@@ -40,7 +40,7 @@ atomic(() => {
 
 atomic(() => {
   const columns = db.prepare("PRAGMA table_info(custom_product_requests)").all().map(row => row.name);
-  for (const column of ["phone", "product_name", "reference_url", "quotation_notes"]){
+  for (const column of ["phone", "product_name", "reference_url", "quotation_notes", "links", "photos"]){
     if (!columns.includes(column)) db.exec("ALTER TABLE custom_product_requests ADD COLUMN " + column + " TEXT");
   }
   db.exec("UPDATE custom_product_requests SET status = 'quoted' WHERE status = 'quotation-sent' AND quotation_minor IS NOT NULL");
@@ -131,12 +131,44 @@ customerData.get("/me/tickets", (req, res) => {
   res.json({ ok: true, tickets });
 });
 
+/* ---------- safe reference links + photos ----------
+   Customers may only share links from these well-known social sites (no shops, shorteners or unknown
+   domains), and photos are checked by their real bytes and kept private: only the admin can view them. */
+const LINK_HOSTS = { tiktok: ["tiktok.com"], instagram: ["instagram.com"], x: ["x.com", "twitter.com"], youtube: ["youtube.com", "youtu.be"], facebook: ["facebook.com", "fb.watch"] };
+function safeLink(value){
+  requireInput(typeof value === "string" && value.length <= 300, "Invalid link.");
+  let url; try { url = new URL(value.trim()); } catch {}
+  requireInput(url && url.protocol === "https:" && !url.username && !url.password && !url.port, "Links must start with https://");
+  const host = url.hostname.toLowerCase();
+  const platform = Object.keys(LINK_HOSTS).find(key => LINK_HOSTS[key].some(domain => host === domain || host.endsWith("." + domain)));
+  requireInput(platform, "For your safety we only accept TikTok, Instagram, X, YouTube or Facebook links.");
+  return { platform, url: url.href };
+}
+const MAX_REQUEST_PHOTOS = 6, MAX_REQUEST_PHOTO_BYTES = 1.5 * 1024 * 1024, MAX_REQUEST_MEDIA_COUNT = 600;
+db.exec("CREATE TABLE IF NOT EXISTS request_media (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, created_at INTEGER NOT NULL)");
+function sniffImage(buf){
+  if (buf.length > 12 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf.length > 12 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (buf.length > 12 && buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  return null;
+}
+customerData.post("/custom-requests/photos", requireOrigin, express.raw({ type: ["image/jpeg", "image/png", "image/webp"], limit: MAX_REQUEST_PHOTO_BYTES }), (req, res) => {
+  const buf = req.body;
+  requireInput(Buffer.isBuffer(buf) && buf.length > 0 && buf.length <= MAX_REQUEST_PHOTO_BYTES, "Photo is empty or too large.");
+  const mime = sniffImage(buf);
+  requireInput(mime, "Only JPEG, PNG or WebP photos are accepted.");
+  const id = randomUUID().replaceAll("-", "");
+  requireInput(db.prepare("SELECT COUNT(*) AS n FROM request_media").get().n < MAX_REQUEST_MEDIA_COUNT, "Photo uploads are full right now. Please try again later.", 503);
+  db.prepare("INSERT INTO request_media (id, mime, data, created_at) VALUES (?,?,?,?)").run(id, mime, buf, Date.now());
+  res.status(201).json({ ok: true, id });
+});
+
 const urgencies = ["low", "normal", "high", "urgent"];
 const requestStatuses = ["under-review", "quoted", "accepted", "declined", "completed"];
 
 function formatRequest(row){
   return { id: row.id, name: row.name, email: row.email, description: row.description, budget: row.budget,
-    phone: row.phone, productName: row.product_name, referenceUrl: row.reference_url, urgency: row.urgency, status: row.status, quotation: row.quotation_minor === null ? null : { amount: row.quotation_minor / 100, notes: row.quotation_notes || "" },
+    phone: row.phone, productName: row.product_name, referenceUrl: row.reference_url, links: JSON.parse(row.links || "[]"), photos: JSON.parse(row.photos || "[]"), urgency: row.urgency, status: row.status, quotation: row.quotation_minor === null ? null : { amount: row.quotation_minor / 100, notes: row.quotation_notes || "" },
     createdAt: row.created_at };
 }
 
@@ -149,12 +181,19 @@ customerData.post("/custom-requests", (req, res) => {
   const phone = field(body.phone, 24, "phone");
   requireInput(/^\+?[\d ()-]{7,24}$/.test(phone) && phone.replace(/\D/g, "").length >= 7, "Invalid phone.");
   const productName = field(body.productName, 160, "product name");
-  const referenceUrl = body.referenceUrl ? require("../product-fields").imageUrl(body.referenceUrl, requireInput) : null;
+  const rawLinks = body.links ?? (body.referenceUrl ? [body.referenceUrl] : []);
+  requireInput(Array.isArray(rawLinks) && rawLinks.length <= 6, "Too many links.");
+  const links = [...new Map(rawLinks.map(safeLink).map(link => [link.url, link])).values()];
+  const rawPhotos = body.photos ?? [];
+  requireInput(Array.isArray(rawPhotos) && rawPhotos.length <= MAX_REQUEST_PHOTOS && rawPhotos.every(id => typeof id === "string" && /^[a-f0-9]{32}$/.test(id)), "Invalid photos.");
+  const photos = [...new Set(rawPhotos)];
+  requireInput(photos.every(id => db.prepare("SELECT 1 FROM request_media WHERE id = ?").get(id)), "Photo not found — please upload it again.");
+  const referenceUrl = links[0]?.url ?? null;
   const budget = typeof body.budget === "number" ? String(body.budget) : body.budget;
   requireInput(typeof body.budget !== "number" || (Number.isFinite(body.budget) && body.budget >= 0), "Invalid budget.");
-  db.prepare(`INSERT INTO custom_product_requests(id,customer_id,name,email,description,budget,urgency,created_at,phone,product_name,reference_url)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(id, customer?.id ?? null, field(body.name ?? customer?.name, 120, "name"),
-    email(body.email ?? customer?.email), field(body.description, 4000, "description"), field(budget, 100, "budget", true), urgency, Date.now(), phone, productName, referenceUrl);
+  db.prepare(`INSERT INTO custom_product_requests(id,customer_id,name,email,description,budget,urgency,created_at,phone,product_name,reference_url,links,photos)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, customer?.id ?? null, field(body.name ?? customer?.name, 120, "name"),
+    email(body.email ?? customer?.email), field(body.description, 4000, "description"), field(budget, 100, "budget", true), urgency, Date.now(), phone, productName, referenceUrl, JSON.stringify(links), JSON.stringify(photos));
   res.status(201).json({ ok: true, requestId: id, status: "submitted" });
 });
 
@@ -169,6 +208,15 @@ adminRequests.get("/custom-requests", (req, res) => {
   const requests = db.prepare("SELECT * FROM custom_product_requests ORDER BY created_at DESC,id LIMIT 100 OFFSET ?")
     .all(offsetFrom(req)).map(row => ({ ...formatRequest(row), customerId: row.customer_id }));
   res.json({ ok: true, requests });
+});
+
+adminRequests.get("/custom-requests/media/:id", (req, res) => {
+  if (!/^[a-f0-9]{32}$/.test(req.params.id)) return res.sendStatus(404);
+  const row = db.prepare("SELECT mime, data FROM request_media WHERE id = ?").get(req.params.id);
+  if (!row) return res.sendStatus(404);
+  res.set({ "Content-Type": row.mime, "Cache-Control": "private, max-age=3600", "Cross-Origin-Resource-Policy": "cross-origin", "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'" });
+  return res.end(Buffer.from(row.data));
 });
 
 adminRequests.patch("/custom-requests/:id", requireOrigin, (req, res) => {

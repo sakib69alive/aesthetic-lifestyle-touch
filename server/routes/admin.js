@@ -1,19 +1,24 @@
 const express = require("express");
-const { argon2, createHmac, timingSafeEqual } = require("node:crypto");
+const { argon2, createHmac, timingSafeEqual, randomBytes } = require("node:crypto");
 const { promisify } = require("node:util");
 const { db } = require("../db");
 const { atomic, requireInput, field, email, token, restockOrder, readProducts, releaseOrderBenefits, awardDelivery } = require("../store");
 
 const { checkoutSettings, saveCheckoutSettings, wallets } = require("../checkout-settings");
 const { notifyOrder } = require("../mail");
-const { editableMetadata, readMetadata } = require("../product-fields");
+const { amount, productFields, insertProduct } = require("../catalog-write");
+const { readMetadata } = require("../product-fields");
 const router = express.Router();
 const derive = promisify(argon2);
 const cookie = "alt_admin";
 const sessionMs = 8 * 60 * 60 * 1000;
 const lockMs = 15 * 60 * 1000;
-const configuredEmail = process.env.ADMIN_EMAIL ? email(process.env.ADMIN_EMAIL) : null;
-const configuredHash = process.env.ADMIN_PASSWORD_HASH;
+const envEmail = process.env.ADMIN_EMAIL ? email(process.env.ADMIN_EMAIL) : null;
+const envHash = process.env.ADMIN_PASSWORD_HASH;
+/* An email or password changed in Admin > Security is kept in the database and wins over .env, so it survives restarts. */
+db.exec("CREATE TABLE IF NOT EXISTS admin_account (id INTEGER PRIMARY KEY CHECK (id = 1), email TEXT NOT NULL, password_hash TEXT NOT NULL, updated_at INTEGER NOT NULL)");
+const override = () => db.prepare("SELECT email, password_hash FROM admin_account WHERE id = 1").get();
+const adminEmail = () => override()?.email ?? envEmail;
 const sessionSecret = process.env.SESSION_SECRET;
 const passwordFormat = /^argon2id:[a-f0-9]{32}:[a-f0-9]{64}$/;
 
@@ -21,24 +26,22 @@ function sessionDigest(value){
   return createHmac("sha256", sessionSecret).update(value).digest("hex");
 }
 
-if (configuredEmail || configuredHash){
-  if (!configuredEmail || !passwordFormat.test(configuredHash || "") || !/^[a-fA-F0-9]{64}$/.test(sessionSecret || "")) throw new Error("Invalid admin configuration.");
+if (envEmail || envHash || override()){
+  if (!(override() || (envEmail && passwordFormat.test(envHash || ""))) || !/^[a-fA-F0-9]{64}$/.test(sessionSecret || "")) throw new Error("Invalid admin configuration.");
   atomic(() => {
-    const existing = db.prepare("SELECT id,password_hash FROM admin_users WHERE email = ?").get(configuredEmail);
-    if (existing?.password_hash === configuredHash) return;
-    if (existing) {
-      db.prepare("UPDATE admin_users SET password_hash = ? WHERE id = ?").run(configuredHash, existing.id);
-      db.prepare("DELETE FROM admin_sessions WHERE user_id = ?").run(existing.id);
-    } else {
-      db.prepare("INSERT INTO admin_users (email,password_hash) VALUES (?,?)").run(configuredEmail, configuredHash);
-    }
+    const want = override() || { email: envEmail, password_hash: envHash };
+    const existing = db.prepare("SELECT id,email,password_hash FROM admin_users ORDER BY id LIMIT 1").get();   // there is one admin
+    if (!existing) { db.prepare("INSERT INTO admin_users (email,password_hash) VALUES (?,?)").run(want.email, want.password_hash); return; }
+    if (existing.email === want.email && existing.password_hash === want.password_hash) return;
+    if (existing.password_hash !== want.password_hash) db.prepare("DELETE FROM admin_sessions WHERE user_id = ?").run(existing.id);
+    db.prepare("UPDATE admin_users SET email = ?, password_hash = ? WHERE id = ?").run(want.email, want.password_hash, existing.id);
   });
 }
 
 const cookieOptions = { httpOnly: true, secure: true, sameSite: "strict", path: "/api/admin" };
 function sessionHash(req){
   const match = req.get("cookie")?.match(/(?:^|;\s*)alt_admin=([\w-]{43})(?:;|$)/);
-  return match && configuredEmail ? sessionDigest(match[1]) : null;
+  return match && adminEmail() ? sessionDigest(match[1]) : null;
 }
 
 function requireOrigin(req, res, next){
@@ -48,12 +51,12 @@ function requireOrigin(req, res, next){
 
 router.post("/login", requireOrigin, async (req, res, next) => {
   try {
-    if (!configuredEmail) return res.sendStatus(503);
+    if (!adminEmail()) return res.sendStatus(503);
     const address = email(req.body?.email);
     field(req.body?.password, 256, "password");
     const current = db.prepare("SELECT * FROM admin_lockouts WHERE email = ?").get(address);
     if (current?.failures >= 5 && current.expires_at > Date.now()) return res.sendStatus(429);
-    const user = address === configuredEmail ? db.prepare("SELECT * FROM admin_users WHERE email = ?").get(address) : null;
+    const user = address === adminEmail() ? db.prepare("SELECT * FROM admin_users WHERE email = ?").get(address) : null;
     const [, salt, expected] = user?.password_hash?.split(":") || ["argon2id", "0".repeat(32), "0".repeat(64)];
     const actual = await derive("argon2id", {
       message: Buffer.from(req.body.password), nonce: Buffer.from(salt, "hex"),
@@ -82,8 +85,13 @@ router.post("/login", requireOrigin, async (req, res, next) => {
   }
 });
 
+/* Development only: DEV_SKIP_ADMIN_LOGIN=1 in server/.env skips the sign-in. Ignored when NODE_ENV=production. */
+const devSkip = process.env.DEV_SKIP_ADMIN_LOGIN === "1" && process.env.NODE_ENV !== "production";
+if (devSkip) console.warn("[dev] Admin sign-in is SKIPPED (DEV_SKIP_ADMIN_LOGIN=1). Never enable this on a live site.");
+router.get("/dev-skip", (req, res) => res.json({ ok: true, skip: devSkip }));   // lets the admin page skip its sign-in screen in development
 router.use((req, res, next) => {
-  const session = db.prepare("SELECT user_id FROM admin_sessions JOIN admin_users ON admin_users.id = user_id WHERE token_hash = ? AND expires_at > ? AND email = ?").get(sessionHash(req), Date.now(), configuredEmail);
+  if (devSkip) return next();
+  const session =db.prepare("SELECT user_id FROM admin_sessions JOIN admin_users ON admin_users.id = user_id WHERE token_hash = ? AND expires_at > ? AND email = ?").get(sessionHash(req), Date.now(), adminEmail());
   if (!session) return res.sendStatus(401);
   return next();
 });
@@ -93,16 +101,60 @@ router.post("/logout", requireOrigin, (req, res) => {
   return res.clearCookie(cookie, cookieOptions).json({ ok: true });
 });
 
+/* ---------- the admin's own sign-in details ---------- */
+const kdf = (password, nonce) => derive("argon2id", { message: Buffer.from(password), nonce, parallelism: 1, tagLength: 32, memory: 19456, passes: 2 });
+async function passwordMatches(hash, password){
+  const [, salt, expected] = String(hash).split(":");
+  return timingSafeEqual(await kdf(password, Buffer.from(salt, "hex")), Buffer.from(expected, "hex"));
+}
+function saveAccount(addr, hash){
+  db.prepare("INSERT INTO admin_account (id,email,password_hash,updated_at) VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, password_hash = excluded.password_hash, updated_at = excluded.updated_at").run(addr, hash, Date.now());
+}
+router.get("/account", (req, res) => res.json({ ok: true, email: adminEmail() }));
+router.post("/account/email", requireOrigin, async (req, res, next) => {
+  try {
+    const newAddress = email(req.body?.email);
+    const password = field(req.body?.password, 256, "current password");
+    const user = db.prepare("SELECT * FROM admin_users WHERE email = ?").get(adminEmail());
+    requireInput(user && await passwordMatches(user.password_hash, password), "Your current password is not correct.", 403);
+    requireInput(newAddress !== user.email, "That is already your admin email.");
+    atomic(() => { db.prepare("UPDATE admin_users SET email = ? WHERE id = ?").run(newAddress, user.id); saveAccount(newAddress, user.password_hash); db.prepare("DELETE FROM admin_lockouts").run(); });
+    return res.json({ ok: true, email: newAddress });
+  } catch (error) { return next(error); }
+});
+router.post("/account/password", requireOrigin, async (req, res, next) => {
+  try {
+    const current = field(req.body?.password, 256, "current password");
+    const fresh = field(req.body?.newPassword, 256, "new password");
+    requireInput(fresh.length >= 12, "The new password needs at least 12 characters.");
+    requireInput(fresh !== current, "The new password must be different from the current one.");
+    const user = db.prepare("SELECT * FROM admin_users WHERE email = ?").get(adminEmail());
+    requireInput(user && await passwordMatches(user.password_hash, current), "Your current password is not correct.", 403);
+    const salt = randomBytes(16), hash = "argon2id:" + salt.toString("hex") + ":" + (await kdf(fresh, salt)).toString("hex");
+    atomic(() => { db.prepare("UPDATE admin_users SET password_hash = ? WHERE id = ?").run(hash, user.id); saveAccount(user.email, hash); db.prepare("DELETE FROM admin_sessions WHERE user_id = ?").run(user.id); });
+    return res.clearCookie(cookie, cookieOptions).json({ ok: true });   // signed out everywhere: sign in again with the new password
+  } catch (error) { return next(error); }
+});
+
 router.get("/orders", (req, res) => {
   const offset = Number(req.query.offset ?? 0);
   requireInput(Number.isSafeInteger(offset) && offset >= 0, "Invalid offset.");
-  const rows = db.prepare("SELECT orders.*, w.reference AS wallet_reference, w.recipient AS wallet_recipient, w.status AS wallet_status FROM orders LEFT JOIN wallet_payments w ON w.order_id = orders.id ORDER BY created_at DESC, id LIMIT 100 OFFSET ?").all(offset);
-  const orders = rows.map(({ id, status, total_minor, payment_method, payment_status, details, created_at, wallet_reference, wallet_recipient, wallet_status }) =>
-    ({ ...JSON.parse(details), id, orderId: id, status, total: total_minor / 100, paymentMethod: payment_method, paymentStatus: wallet_status === "pending" ? "pending-verification" : payment_status, createdAt: created_at,
-      ...(wallet_status ? { wallet: { reference: wallet_reference, recipient: wallet_recipient, status: wallet_status } } : {}) }));
+  const rows = db.prepare("SELECT orders.*, (SELECT customer_id FROM customer_orders WHERE order_id = orders.id) AS customer_id, w.reference AS wallet_reference, w.recipient AS wallet_recipient, w.sender AS wallet_sender, w.status AS wallet_status FROM orders LEFT JOIN wallet_payments w ON w.order_id = orders.id ORDER BY created_at DESC, id LIMIT 100 OFFSET ?").all(offset);
+  const orders = rows.map(({ id, status, total_minor, payment_method, payment_status, details, created_at, client_ip, customer_id, wallet_reference, wallet_recipient, wallet_sender, wallet_status }) =>
+    ({ ...JSON.parse(details), id, orderId: id, clientIp: client_ip, customerId: customer_id, status, total: total_minor / 100, paymentMethod: payment_method, paymentStatus: wallet_status === "pending" ? "pending-verification" : payment_status, createdAt: created_at,
+      ...(wallet_status ? { wallet: { reference: wallet_reference, recipient: wallet_recipient, sender: wallet_sender, status: wallet_status } } : {}) }));
   return res.json({ ok: true, orders });
 });
 
+router.patch("/orders/:id/parcel", requireOrigin, (req, res) => {
+  const tracking = field(req.body.trackingNumber, 100, "courier tracking number", true);
+  const grams = req.body.weightGrams;
+  requireInput(grams === null || (Number.isSafeInteger(grams) && grams > 0 && grams <= 1000000), "Enter a valid packed weight in grams.");
+  const updated = db.prepare("UPDATE orders SET details = json_set(details, '$.trackingNumber', ?, '$.weightGrams', ?) WHERE id = ?")
+    .run(tracking, grams, req.params.id);
+  requireInput(updated.changes === 1, "Order not found.", 404);
+  res.json({ ok: true });
+});
 router.get("/tickets", (req, res) => {
   const offset = Number(req.query.offset ?? 0);
   requireInput(Number.isSafeInteger(offset) && offset >= 0, "Invalid offset.");
@@ -246,12 +298,6 @@ router.patch("/returns/:orderId", requireOrigin, (req, res) => {
   res.json({ ok: true, status });
 });
 
-function amount(value, label){
-  requireInput(typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100000000 &&
-    Number(value.toFixed(2)) === value, "Invalid " + label + ".");
-  return Math.round(value * 100);
-}
-
 router.get("/coupons", (req, res) => {
   const coupons = db.prepare("SELECT * FROM coupons ORDER BY code").all().map(row => ({
     code: row.code, type: row.type, value: row.type === "fixed" ? row.value / 100 : row.value,
@@ -327,6 +373,16 @@ router.patch("/checkout/settings", requireOrigin, (req, res) => {
         current.walletNumbers[provider] = number;
       }
     }
+    if (Object.hasOwn(patch, "paymentMethods")){
+      const pm = patch.paymentMethods;
+      requireInput(pm && typeof pm === "object" && !Array.isArray(pm) && ["cod", "online", "wallet"].every(key => typeof pm[key] === "boolean" || !Object.hasOwn(pm, key)), "Invalid payment methods.");
+      current.paymentMethods = { ...current.paymentMethods, ...Object.fromEntries(["cod", "online", "wallet"].filter(key => Object.hasOwn(pm, key)).map(key => [key, pm[key]])) };
+      requireInput(Object.values(current.paymentMethods).some(Boolean), "Keep at least one payment method turned on.");
+    }
+    if (Object.hasOwn(patch, "returnsEnabled")){
+      requireInput(typeof patch.returnsEnabled === "boolean", "Invalid returns setting.");
+      current.returnsEnabled = patch.returnsEnabled;
+    }
     saveCheckoutSettings(current);
     return current;
   });
@@ -359,31 +415,9 @@ router.patch("/orders/:id/wallet-payment", requireOrigin, (req, res) => {
   res.json({ ok: true, ...payment });
 });
 
-function productFields(body, current){
-  const values = { ...current, ...body };
-  const name = field(values.name, 160, "product name");
-  const price = amount(values.price, "price");
-  const sale = values.salePrice == null ? null : amount(values.salePrice, "sale price");
-  requireInput(price > 0 && (sale === null || (sale > 0 && sale <= price)), "Invalid price.");
-  requireInput(Number.isSafeInteger(values.stock) && values.stock >= 0 && values.stock <= 1000000, "Invalid stock.");
-  requireInput(typeof values.enabled === "boolean", "Invalid product visibility.");
-  const variants = key => {
-    requireInput(Array.isArray(values[key]) && values[key].length <= 30, "Invalid " + key + ".");
-    return JSON.stringify([...new Set(values[key].map(value => field(value, 40, key)))]);
-  };
-  const metadata = JSON.stringify({ ...editableMetadata(values, requireInput, field), rating: current.rating ?? 0, reviews: current.reviews ?? 0 });
-  return { metadata, name, price, sale, stock: values.stock, enabled: Number(values.enabled), colors: variants("colors"), sizes: variants("sizes") };
-}
-
 router.get("/products", (req, res) => res.json({ ok: true, products: readProducts(true) }));
 router.post("/products", requireOrigin, (req, res) => {
-  const product = productFields(req.body, { enabled: true, colors: [], sizes: [] });
-  const id = atomic(() => {
-    const created = db.prepare("INSERT INTO products(name,price,sale_price,colors,sizes,enabled,metadata) VALUES (?,?,?,?,?,?,?)")
-      .run(product.name,product.price,product.sale,product.colors,product.sizes,product.enabled,product.metadata);
-    db.prepare("INSERT INTO inventory VALUES (?,?)").run(created.lastInsertRowid,product.stock);
-    return created.lastInsertRowid;
-  });
+  const id = atomic(() => insertProduct(req.body));
   res.status(201).json({ ok: true, productId: id });
 });
 router.patch("/products/:id", requireOrigin, (req, res) => {
@@ -402,6 +436,9 @@ router.patch("/products/:id", requireOrigin, (req, res) => {
   res.json({ ok: true, productId: id });
 });
 router.use(require("./reviews").adminReviews, require("./customer-data").adminRequests);
+router.use(require("./fraud").adminFraud);   // block list
+router.use(require("./backup").adminBackup);   // data backups
+router.use(require("./finance").adminFinance);   // business model: budget, costs, sales, goal prices
 router.use(require("./site-content").adminContent);   // editable page content
 
 module.exports = router;

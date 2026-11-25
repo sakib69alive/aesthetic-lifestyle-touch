@@ -38,6 +38,7 @@ Then deploy the static site (Netlify, from the repo as today). `_headers` is alr
 
 ## 4. Admin
 - Sign in at `/admin.html` with `ADMIN_EMAIL` + the password you hashed. Live Orders and Messages are the real data.
+- Everything customers see is editable there: **Edit Website** (text + photos of every page), **Collections** (order, photos, which products), **Products** (photos, price, stock). Photos you upload are stored in the same SQLite database as orders, so the persistent disk + `server/backup.js` cover them too. Without the server the same screens only change the copy in your own browser (good for trying things out).
 - The old browser-only owner password in `admin-auth.js` is ignored once `API_BASE_URL` is set; you can also blank `ADMIN_OWNER_HASH` there.
 
 ## 5. Online payment (optional, later)
@@ -53,3 +54,8 @@ COD works without anything. For cards/bKash/Nagad/Rocket: SSLCommerz live mercha
 7. (If online payment is on) sandbox payment → order becomes Paid once; reload the return URL → no second order.
 8. Check `https://yourshop.com` headers on securityheaders.com.
 9. Run `npm audit --omit=dev` in `server/`.
+
+## 7. Fraud shield (fake orders)
+- Every order now remembers the visitor's IP address, and **Orders → Fraud shield** scores each order (same IP many times, one phone with many names, made-up names, throw-away emails, filler addresses, earlier cancelled orders) and lets the owner block an IP, phone number or email.
+- Needs `TRUST_PROXY=1` on the API when it sits behind Render/Railway/Nginx — otherwise every visitor looks like the proxy's IP and the IP checks are useless.
+- A blocked sender gets a polite refusal at checkout (the server decides, not the browser). Mobile networks can share one IP between many people: block an IP only when it is clearly one person.

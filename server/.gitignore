@@ -1,3 +1,7 @@
 node_modules/
 .env
 payments.sqlite
+backups/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

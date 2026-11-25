@@ -364,7 +364,7 @@ function renderProductsTable(){
       <td class="font-mono">${fmtMoney(p.salePrice || p.price)}</td>
       <td class="tabular">${p.stock}</td>
       <td>${workflowBadge(p.status)}</td>
-      <td>${p.featured ? "★" : ""}${p.trending ? " 🔥" : ""}${p.bestSeller ? " 🏆" : ""}</td>
+      <td>${p.featured ? "★" : ""}${p.trending ? " · trending" : ""}${p.bestSeller ? " · best seller" : ""}</td>
       <td>
         <div class="flex items-center gap-1">
           <button class="adm-icon-btn prod-open" data-id="${p.id}" aria-label="Edit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2 2 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
@@ -513,7 +513,7 @@ function renderPeTab(tab){
         <button type="button" class="rte-btn" data-cmd="insertUnorderedList">•</button>
         <button type="button" class="rte-btn" data-cmd="insertOrderedList">1.</button>
         <button type="button" class="rte-btn" data-cmd="formatBlock" data-val="blockquote">“”</button>
-        <button type="button" class="rte-btn" data-cmd="createLink">🔗</button>
+        <button type="button" class="rte-btn" data-cmd="createLink">Link</button>
       </div>
       <div id="pe-desc" class="rte-editor" contenteditable="true">${d.desc}</div>
     </div>
@@ -1091,7 +1091,7 @@ VIEW_RENDERERS.categories = function(){
   function renderTree(parentId, depth){
     return categories.filter(c => c.parentId === parentId).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(c => `
       <div class="tree-row" style="padding-left:${depth * 22 + 10}px;">
-        <span>${c.icon || "📁"}</span>
+        <span>${c.icon || ""}</span>
         <span class="flex-1 cat-open" data-id="${c.id}" style="cursor:pointer;">${c.name}</span>
         <span class="badge ${c.visible ? "badge-good" : "badge-neutral"}"><span class="badge-dot"></span>${c.visible ? "Visible" : "Hidden"}</span>
         <button class="adm-icon-btn cat-add-child" data-id="${c.id}" aria-label="Add subcategory"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -1114,7 +1114,7 @@ VIEW_RENDERERS.categories = function(){
 };
 function openCategoryEditor(id, parentId){
   const isNew = !id;
-  const cat = isNew ? { id: "cat_" + Date.now(), name: "", parentId: parentId || null, icon: "📁", coverImage: "", visible: true, sortOrder: 0, seoTitle: "", seoDescription: "" } : allCmsCategories().find(x => x.id === id);
+  const cat = isNew ? { id: "cat_" + Date.now(), name: "", parentId: parentId || null, icon: "", coverImage: "", visible: true, sortOrder: 0, seoTitle: "", seoDescription: "" } : allCmsCategories().find(x => x.id === id);
   const body = `
     <div class="mb-4"><label class="field-label">Category Name</label><input id="cat-name" class="field-input" value="${cat.name}"></div>
     <div class="grid grid-cols-2 gap-3 mb-4">

@@ -1,4 +1,6 @@
 function imageUrl(value, requireInput){
+  // a photo uploaded through the admin panel (see routes/site-content.js) is kept as a path on this API
+  if (typeof value === "string" && /^\/api\/media\/[a-f0-9]{32}$/.test(value)) return value;
   let url;
   try { url = new URL(value); } catch {}
   requireInput(typeof value === "string" && value.length <= 2048 &&
@@ -25,9 +27,18 @@ function editableMetadata(values, requireInput, field){
     requireInput(Array.isArray(value) && value.length <= max, "Invalid " + label + ".");
     return [...new Set(value.map(convert))];
   };
+  let features;
+  if (values.features != null){
+    requireInput(Array.isArray(values.features) && values.features.length <= 12, "Invalid feature cards.");
+    features = values.features.map(card => {
+      requireInput(card && ["Box", "Clock", "Heart", "Delivery", "Shield", "Star"].includes(card.icon), "Invalid feature icon.");
+      return { icon: card.icon, title: field(card.title, 100, "feature title"), text: field(card.text, 400, "feature description") };
+    });
+  }
   const specs = values.specs ?? {};
   requireInput(typeof specs === "object" && !Array.isArray(specs) && Object.keys(specs).length <= 24, "Invalid specs.");
   return {
+    ...(features ? { features } : {}),
     brand: field(values.brand, 120, "brand", true),
     img: values.img == null || values.img === "" ? null : imageUrl(values.img, requireInput),
     gallery: list(values.gallery ?? [], 12, url => imageUrl(url, requireInput), "gallery"),

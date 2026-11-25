@@ -337,12 +337,8 @@
 
         <div class="rp-fieldset bg-[var(--alt-white)] mb-6">
           <h3 class="font-display text-lg font-medium mb-1">Where Did You See It?</h3>
-          <p class="text-sm text-[var(--alt-muted)] mb-6">Paste any link that helps us identify the exact product — none of these are required.</p>
+          <p class="text-sm text-[var(--alt-muted)] mb-6">Paste a TikTok, Instagram, X, YouTube or Facebook link that shows the product. For your safety we only accept links from these sites. None are required.</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="rp-link-row">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
-              <input id="rp-link-website" type="url" placeholder="Website URL">
-            </div>
             <div class="rp-link-row">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.5"/></svg>
               <input id="rp-link-instagram" type="url" placeholder="Instagram URL">
@@ -360,11 +356,11 @@
               <input id="rp-link-youtube" type="url" placeholder="YouTube URL">
             </div>
             <div class="rp-link-row">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 016 0"/></svg>
-              <input id="rp-link-marketplace" type="url" placeholder="Marketplace / Other Website URL">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4l14 16M19 4L5 20"/></svg>
+              <input id="rp-link-x" type="url" placeholder="X (Twitter) URL">
             </div>
           </div>
-          <p id="rp-link-error" class="field-error mt-3" style="display:none;">One of those links doesn't look like a valid URL — check it and try again.</p>
+          <p id="rp-link-error" class="field-error mt-3" style="display:none;">Only https:// links from TikTok, Instagram, X, YouTube or Facebook are accepted — check your links and try again.</p>
         </div>
 
         <div class="rp-fieldset bg-[var(--alt-white)] mb-6">
@@ -526,7 +522,12 @@ document.getElementById("rp-photo-input").addEventListener("change", async (e) =
 /* ================================================================
    VALIDATION + SUBMIT
    ================================================================ */
-function rpValidateURL(v){ return !v.trim() || /^https?:\/\/.+/i.test(v.trim()); }
+/* only well-known social sites, https only (the server checks again) */
+const RP_HOSTS = ["tiktok.com", "instagram.com", "x.com", "twitter.com", "youtube.com", "youtu.be", "facebook.com", "fb.watch"];
+function rpValidateURL(v){
+  v = v.trim(); if (!v) return true;
+  try { const u = new URL(v); return u.protocol === "https:" && !u.username && !u.port && RP_HOSTS.some(d => u.hostname === d || u.hostname.endsWith("." + d)); } catch (e) { return false; }
+}
 document.getElementById("rp-form-el").addEventListener("submit", (e) => {
   e.preventDefault();
   const errorEl = document.getElementById("rp-form-error");
@@ -541,12 +542,11 @@ document.getElementById("rp-form-el").addEventListener("submit", (e) => {
   if (!nameEl.value.trim() || !descEl.value.trim()) return;
 
   const links = {
-    website: document.getElementById("rp-link-website").value,
     instagram: document.getElementById("rp-link-instagram").value,
     tiktok: document.getElementById("rp-link-tiktok").value,
     facebook: document.getElementById("rp-link-facebook").value,
     youtube: document.getElementById("rp-link-youtube").value,
-    marketplace: document.getElementById("rp-link-marketplace").value,
+    x: document.getElementById("rp-link-x").value,
   };
   if (Object.values(links).some(v => !rpValidateURL(v))){
     linkErrorEl.style.display = "block";
@@ -560,12 +560,7 @@ document.getElementById("rp-form-el").addEventListener("submit", (e) => {
   submitRpForm();
 });
 
-/* With a server the request is stored there (admin sees it from any device). Photos can't be stored yet,
-   so the details go in the description and the photo picker is hidden. */
-if (ALT_API.configured()){
-  const photoPick = document.getElementById("rp-photo-input");
-  if (photoPick){ let box = photoPick.parentElement; if (box) box.style.display = "none"; }
-}
+/* With a server the request is stored there (admin sees it from any device), including safe links and photos. */
 async function submitRpToServer(){
   const v = id => document.getElementById(id).value.trim();
   const errorEl = document.getElementById("rp-form-error");
@@ -573,18 +568,26 @@ async function submitRpToServer(){
     "Product: " + v("rp-name"), v("rp-category") && "Category: " + v("rp-category"), v("rp-brand") && "Brand: " + v("rp-brand"),
     v("rp-color") && "Color: " + v("rp-color"), v("rp-size") && "Size: " + v("rp-size"), v("rp-quantity") && "Quantity: " + v("rp-quantity"),
     v("rp-contact-phone") && "Phone: " + v("rp-contact-phone"),
-    ["website", "instagram", "tiktok", "facebook", "youtube", "marketplace"].map(k => v("rp-link-" + k) && (k + ": " + v("rp-link-" + k))).filter(Boolean).join("\n"),
     "", v("rp-desc"), v("rp-instructions") && "Special instructions: " + v("rp-instructions"),
   ].filter(x => x !== "" && x !== false && x != null).join("\n");
   const btn = document.getElementById("rp-submit");
   if (btn) btn.disabled = true;
   let res;
   try {
-    const ref = ["website", "marketplace", "instagram", "facebook", "tiktok", "youtube"].map(k => v("rp-link-" + k)).find(u => /^https:\/\//i.test(u));
+    const links = ["instagram", "tiktok", "x", "youtube", "facebook"].map(k => v("rp-link-" + k)).filter(Boolean);
+    const photoIds = [];
+    for (const src of rpPhotos){
+      const blob = await (await fetch(src)).blob();
+      const up = await fetch(ALT_API.base + "/api/custom-requests/photos", { method: "POST", credentials: "include", headers: { "Content-Type": blob.type || "image/jpeg" }, body: blob });
+      let data = null; try { data = await up.json(); } catch (e) { /* ignore */ }
+      if (!up.ok || !data || !data.ok) throw new Error((data && data.error) || "A photo could not be uploaded.");
+      photoIds.push(data.id);
+    }
     const body = { name: v("rp-contact-name"), email: v("rp-contact-email"), phone: v("rp-contact-phone"), productName: v("rp-name"), description: lines.slice(0, 4000), budget: v("rp-budget"), urgency: v("rp-urgency").toLowerCase() };
-    if (ref) body.referenceUrl = ref;
+    if (links.length) body.links = links;
+    if (photoIds.length) body.photos = photoIds;
     res = await ALT_API.post("/api/custom-requests", body);
-  } catch (e) { res = { ok: false, data: {} }; }
+  } catch (e) { res = { ok: false, data: { error: e && e.message && e.message !== "Failed to fetch" ? e.message : "" } }; }
   if (btn) btn.disabled = false;
   if (!res.ok){
     errorEl.textContent = (res.data && res.data.error) || "We could not send your request. Please try again.";
@@ -600,12 +603,11 @@ async function submitRpToServer(){
 function submitRpForm(){
   if (ALT_API.configured()){ submitRpToServer(); return; }
   const links = {
-    website: document.getElementById("rp-link-website").value,
     instagram: document.getElementById("rp-link-instagram").value,
     tiktok: document.getElementById("rp-link-tiktok").value,
     facebook: document.getElementById("rp-link-facebook").value,
     youtube: document.getElementById("rp-link-youtube").value,
-    marketplace: document.getElementById("rp-link-marketplace").value,
+    x: document.getElementById("rp-link-x").value,
   };
   const result = submitCustomRequest({
     userId: rpUser.id,

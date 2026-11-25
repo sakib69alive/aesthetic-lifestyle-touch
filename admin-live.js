@@ -37,6 +37,17 @@
     localLogout();
   };
 
+  /* Development only: when the server runs with DEV_SKIP_ADMIN_LOGIN=1, sign in automatically. */
+  if (!AdminAuth.isLoggedIn()){
+    ALT_API.get("/api/admin/dev-skip").then(async r => {
+      if (!r || !r.ok || !r.data || r.data.skip !== true) return;
+      flag.set(true);
+      await AdminAuth.ensureSeeded();
+      localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({ loggedInAt: Date.now(), expiresAt: Date.now() + ADMIN_SESSION_LIFETIME_MS }));
+      location.reload();
+    }).catch(() => {});
+  }
+
   /* A 401 means the server session ended — go back to the sign-in screen. */
   function sessionEnded(){ flag.set(false); localLogout(); location.reload(); }
 
@@ -145,7 +156,7 @@
       ${o.wallet && o.wallet.status === "pending" ? `
         <div class="mt-5 p-3" style="border:1px solid var(--alt-border);border-radius:12px;">
           <p class="field-label mb-1">Check your ${E(o.paymentMethod)} app</p>
-          <p class="text-xs mb-2">Customer's transaction ID: <strong>${E(o.wallet.reference)}</strong> · sent to ${E(o.wallet.recipient)} · expected ${E(money(o.total))}</p>
+          <p class="text-xs mb-2">Transaction ID: <strong>${E(o.wallet.reference)}</strong>${o.wallet.sender ? ` · paid from <strong>${E(o.wallet.sender)}</strong>` : ""} · sent to ${E(o.wallet.recipient)} · expected ${E(money(o.total))}</p>
           <input id="lo-w-amount" class="adm-input" type="number" step="0.01" placeholder="Amount you received ৳" style="width:200px;">
           <div class="mt-2 flex gap-2"><button id="lo-w-ok" class="adm-btn adm-btn-primary">Payment received</button><button id="lo-w-no" class="adm-btn adm-btn-ghost">Not received — cancel</button></div>
         </div>` : ""}
@@ -412,6 +423,12 @@
         ${["bkash", "nagad", "rocket"].map(w => `<input class="adm-input" id="st-w-${w}" placeholder="${w} 01XXXXXXXXX" value="${E((s.walletNumbers || {})[w] || "")}" style="width:190px;">`).join("")}
       </div>
       <p class="text-xs mt-2">A wallet is offered at checkout only when its number is filled in.</p>
+      <p class="field-label mt-5 mb-2">Ways to pay shown on the website</p>
+      ${[["cod", "Cash on Delivery", ""], ["wallet", "Send money to my bKash / Nagad / Rocket number", "Customer sends the money, then enters the transaction ID and the number they paid from. You match them in your wallet app and confirm by hand. A wallet shows only if its number is filled in above."], ["online", "Pay online (hosted payment page)", "Customer pays on the bKash / card payment page and it is confirmed automatically."]].map(([k, label, hint]) => `<label class="flex items-start gap-3 mb-2" style="cursor:pointer;"><input type="checkbox" data-pm="${k}" ${(s.paymentMethods || {})[k] !== false ? "checked" : ""} style="width:18px;height:18px;margin-top:2px;"> <span class="text-sm">${label}${hint ? `<span class="text-xs block" style="opacity:.7;">${hint}</span>` : ""}</span></label>`).join("")}
+      <p class="text-xs mt-1">You can change this any time. At least one way of paying must stay on.</p>
+      <p class="field-label mt-5 mb-2">Returns</p>
+      <label class="flex items-center gap-3" style="cursor:pointer;"><input id="st-returns" type="checkbox" ${s.returnsEnabled ? "checked" : ""} style="width:18px;height:18px;"> <span class="text-sm">Let customers request returns</span></label>
+      <p class="text-xs mt-2">Off by default. While off, the website hides every return option (account Returns page, return buttons, footer return links) and the server refuses return requests.</p>
       <button id="st-save" class="adm-btn adm-btn-primary mt-4">Save settings</button>`;
     document.getElementById("st-save").addEventListener("click", () => {
       const deliveryMethods = [...body.querySelectorAll("tbody tr")].map(row => {
@@ -421,7 +438,7 @@
       });
       const walletNumbers = {};
       ["bkash", "nagad", "rocket"].forEach(w => { walletNumbers[w] = document.getElementById("st-w-" + w).value.trim(); });
-      mutate("PATCH", "/api/admin/checkout/settings", { deliveryMethods, freeShippingThreshold: num(document.getElementById("st-free").value), walletNumbers }, "Settings saved.", load);
+      mutate("PATCH", "/api/admin/checkout/settings", { deliveryMethods, freeShippingThreshold: num(document.getElementById("st-free").value), walletNumbers, returnsEnabled: document.getElementById("st-returns").checked, paymentMethods: Object.fromEntries([...body.querySelectorAll("[data-pm]")].map(i => [i.dataset.pm, i.checked])) }, "Settings saved.", load);
     });
   });
 
@@ -485,14 +502,25 @@
 
   /* ---- Custom product requests ---- */
   const REQ_STATUSES = ["under-review", "quoted", "accepted", "declined", "completed"];   // what the server accepts (new requests start as "submitted")
-  addView("live-requests", "Product Requests", `<path d="M9 3h6l1 4H8z"/><path d="M4 7h16l-1.5 13h-13z"/>`, async function load(){
+  const PLATFORM = { tiktok: "TikTok", instagram: "Instagram", x: "X", youtube: "YouTube", facebook: "Facebook" };
+  /* reference links (only well-known social sites, re-checked here) and the private photos the customer attached */
+  function reqMedia(r){
+    const SAFE = /^https:\/\/([a-z0-9-]+\.)*(tiktok\.com|instagram\.com|x\.com|twitter\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch)\//i;
+    const links = (r.links || []).filter(l => l && SAFE.test(l.url || ""));
+    const photos = (r.photos || []).filter(id => /^[a-f0-9]{32}$/.test(id));
+    if (!links.length && !photos.length) return "";
+    const photo = id => { const u = ALT_API.base + "/api/admin/custom-requests/media/" + id; return `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Reference photo" loading="lazy" style="width:64px;height:64px;object-fit:cover;border-radius:12px;border:1px solid var(--alt-border);"></a>`; };
+    return `<div class="mt-2 flex flex-wrap gap-2 items-center">${links.map(l => `<a class="aw-btn small" target="_blank" rel="noopener noreferrer nofollow" href="${E(l.url)}">${E(PLATFORM[l.platform] || "Link")} ↗</a>`).join("")}${photos.map(photo).join("")}</div>`;
+  }
+  addView("live-requests","Product Requests", `<path d="M9 3h6l1 4H8z"/><path d="M4 7h16l-1.5 13h-13z"/>`, async function load(){
     const body = shell("live-requests", "Product Requests");
     let list;
     try { const res = await api("GET", "/api/admin/custom-requests"); if (!res.ok){ body.textContent = "Couldn't load."; return; } list = res.data.requests; } catch (e) { return; }
     body.innerHTML = list.length ? list.map(r => `<div class="mb-4 pb-4" style="border-bottom:1px solid var(--alt-border);">
         <p class="text-sm font-medium">${E(r.name)} <span class="text-xs text-[var(--alt-muted)] font-normal">· <a class="underline" href="mailto:${E(r.email)}">${E(r.email)}</a> · ${E(when(r.createdAt))}</span></p>
         <p class="text-sm mt-1" style="white-space:pre-wrap;">${E(r.description)}</p>
-        <p class="text-xs mt-1 text-[var(--alt-muted)]">${r.productName ? "Product: " + E(r.productName) + " · " : ""}Budget: ${E(r.budget || "—")} · Urgency: ${E(r.urgency)}${r.phone ? " · Phone: " + E(r.phone) : ""}${/^https:\/\//i.test(r.referenceUrl || "") ? ` · <a class="underline" target="_blank" rel="noopener noreferrer" href="${E(r.referenceUrl)}">reference link</a>` : ""}</p>
+        <p class="text-xs mt-1 text-[var(--alt-muted)]">${r.productName ? "Product: " + E(r.productName) + " · " : ""}Budget: ${E(r.budget || "—")} · Urgency: ${E(r.urgency)}${r.phone ? " · Phone: " + E(r.phone) : ""}</p>
+        ${reqMedia(r)}
         <div class="mt-2 flex gap-2 flex-wrap items-center" data-req="${E(r.id)}">
           <select class="adm-input" data-f="status">${(REQ_STATUSES.includes(r.status) ? REQ_STATUSES : [r.status].concat(REQ_STATUSES)).map(s => `<option value="${E(s)}" ${s === r.status ? "selected" : ""}>${E(s)}</option>`).join("")}</select>
           <input class="adm-input" data-f="quote" type="number" step="0.01" placeholder="Quotation ৳" value="${r.quotation ? E(r.quotation.amount) : ""}" style="width:140px;">
@@ -593,52 +621,7 @@
   tick();   // baseline for the "new order/message" toasts
 
 
-  /* ---- Page Content: edit the text and photos of the public pages ---- */
-  const CONTENT_PAGES = [["Home.html", "Home"], ["about.html", "About"], ["collections.html", "Collections"], ["store.html", "Store"], ["contact.html", "Contact"]];
-  addView("live-content", "Page Content", `<path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/>`, async function load(){
-    const body = shell("live-content", "Page Content", `<select id="pc-page" class="adm-input">${CONTENT_PAGES.map(p => `<option value="${E(p[0])}">${E(p[1])} page</option>`).join("")}</select>`);
-    const pick = document.getElementById("pc-page");
-    pick.value = load.page || "about.html";
-    pick.addEventListener("change", () => { load.page = pick.value; load(); });
-    let html, current;
-    try {
-      const [pageRes, contentRes] = await Promise.all([fetch(pick.value, { cache: "no-store" }), api("GET", "/api/site-content").catch(() => null)]);
-      html = await pageRes.text();
-      current = (contentRes && contentRes.data && contentRes.data.content) || {};
-    } catch (e) { body.textContent = "Couldn't load the page."; return; }
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const texts = [...doc.querySelectorAll("[data-cms]")].map(el => ({ key: el.getAttribute("data-cms"), tag: el.tagName.toLowerCase(), def: el.textContent.replace(/\s+/g, " ").trim() }));
-    const imgs = [...doc.querySelectorAll("[data-cms-img]")].map(el => ({ key: el.getAttribute("data-cms-img"), def: el.getAttribute("src") || "" }));
-    const TAG = { h1: "Main heading", h2: "Heading", h3: "Sub-heading", p: "Paragraph / label" };
-    body.innerHTML = `
-      <p class="text-xs mb-4">Change any text or photo below and press Save — the page updates for every visitor within seconds. Clear a box (or use Reset) to go back to the page's original text. Text only, no formatting.</p>
-      ${imgs.length ? `<p class="field-label mb-2">Photos (paste a https:// link)</p>${imgs.map(i => `
-        <div class="mb-4 flex gap-3 items-start" data-key="${E(i.key)}" data-def="${E(i.def)}" data-kind="img">
-          <img src="${E(current[i.key] || i.def)}" alt="" style="width:92px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--alt-border);">
-          <div style="flex:1;min-width:0;"><input class="adm-input" style="width:100%;" data-f="v" value="${E(current[i.key] || "")}" placeholder="Original photo is used when this is empty">
-          <p class="text-[11px] mt-1 text-[var(--alt-muted)] font-mono">${E(i.key)}${current[i.key] ? " · edited" : ""}</p></div></div>`).join("")}` : ""}
-      <p class="field-label mb-2 mt-4">Text</p>
-      ${texts.map(t => `
-        <div class="mb-4" data-key="${E(t.key)}" data-def="${E(t.def)}" data-kind="text">
-          <div class="flex items-center justify-between"><span class="text-[11px] text-[var(--alt-muted)] font-mono">${E(TAG[t.tag] || t.tag)} · ${E(t.key)}${current[t.key] ? " · edited" : ""}</span>
-          <button type="button" class="text-xs underline" data-reset>Reset</button></div>
-          <textarea class="adm-input mt-1" data-f="v" rows="${t.def.length > 140 ? 4 : t.def.length > 60 ? 2 : 1}" style="width:100%;">${E(current[t.key] || t.def)}</textarea>
-        </div>`).join("")}
-      <button id="pc-save" class="adm-btn adm-btn-primary">Save changes</button>`;
-    body.querySelectorAll("[data-reset]").forEach(b => b.addEventListener("click", () => { const row = b.closest("[data-key]"); row.querySelector("[data-f]").value = row.dataset.def; }));
-    document.getElementById("pc-save").addEventListener("click", () => {
-      const changes = {};
-      body.querySelectorAll("[data-key]").forEach(row => {
-        const key = row.dataset.key, val = row.querySelector("[data-f]").value.trim(), def = row.dataset.def;
-        const had = Object.prototype.hasOwnProperty.call(current, key);
-        if (row.dataset.kind === "img"){ if (val !== (current[key] || "")) changes[key] = val || null; }
-        else if (val === def || val === ""){ if (had) changes[key] = null; }
-        else if (val !== current[key]) changes[key] = val;
-      });
-      if (!Object.keys(changes).length){ adminToast("Nothing changed."); return; }
-      mutate("PATCH", "/api/admin/site-content", { changes }, "Saved — live on the site.", load);
-    });
-  });
+  /* (The Page Content editor moved to admin-site.js: Edit Website.) */
 
   /* Land on live orders after sign-in, and repaint the sidebar with the new group
      (admin.js may already have drawn it before this file ran). */

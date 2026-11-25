@@ -840,7 +840,7 @@
    AUTH GUARD
    ================================================================ */
 if (!Auth.isLoggedIn()){
-  window.location.href = "account.html?redirect=dashboard.html";
+  window.location.replace("account.html?" + new URLSearchParams({ redirect: "dashboard.html" + location.search }));
 } else {
 /* Everything below only runs once a session is confirmed — the guard
    above already triggered the redirect and stops here otherwise. */

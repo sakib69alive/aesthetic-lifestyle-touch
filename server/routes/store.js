@@ -19,7 +19,7 @@ router.post("/coupons/preview", (req, res) => {
 });
 router.post("/orders", (req, res) => {
   const customer = req.get("origin") === req.app.locals.siteOrigin ? currentCustomer(req) : null;
-  const order = createOrder(req.body || {}, customer?.id);
+  const order = createOrder(req.body || {}, customer?.id, { ip: req.ip });
   notifyOrder("order.created", order.orderId);
   res.status(201).json(order);
 });

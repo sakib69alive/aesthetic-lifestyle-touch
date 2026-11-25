@@ -15,7 +15,7 @@ app.disable("x-powered-by");
 app.set("query parser", "simple");
 if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 app.locals.siteOrigin = new URL(process.env.SITE_BASE_URL || "http://localhost:5500").origin;
-app.use(cors({ origin: (origin, done) => done(null, origin === app.locals.siteOrigin), credentials: true, methods: ["GET", "POST", "PATCH", "DELETE"] }));
+app.use(cors({ origin: (origin, done) => done(null, origin === app.locals.siteOrigin || (process.env.NODE_ENV !== "production" && /^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+:5500$/.test(origin || ""))), credentials: true, methods: ["GET", "POST", "PATCH", "DELETE"] }));
 app.use((req, res, next) => {
   res.set({
     "Cache-Control": "no-store",
@@ -56,12 +56,16 @@ app.post("/api/reviews/:id/helpful", limit(30, 60000));
 app.post("/api/coupons/preview", limit(30, 60000));
 app.use("/api/contact", limit(5, 60000));
 app.post("/api/custom-requests", limit(5, 60000));
+app.post("/api/custom-requests/photos", limit(14, 60000));
 app.use("/api/admin/login", limit(12, 15 * 60000));
+app.use("/api/admin/account", limit(8, 15 * 60000));   // changing the email or password checks the current password: slow down guessing
 app.use("/api/payment/init", limit(15, 60000));
 app.post(["/api/payment/success", "/api/payment/fail", "/api/payment/cancel", "/api/payment/ipn"], limit(90, 60000));
 const customerAuthLimit = limit(12, 15 * 60000);
 app.post(["/api/customer/signup", "/api/customer/login", "/api/customer/password-reset", "/api/customer/password-reset/confirm"], customerAuthLimit);
-app.use(express.json({ limit: "50kb" }));
+const smallJson = express.json({ limit: "50kb" });
+const financeJson = express.json({ limit: "1mb" });
+app.use((req, res, next) => (req.path === "/api/admin/finance" ? financeJson(req, res, next) : smallJson(req, res, next)));   // the finance document is bigger than other requests
 app.use(express.urlencoded({ extended: false, limit: "16kb", parameterLimit: 40 }));
 
 app.use("/api/payment", paymentRoutes);
@@ -93,6 +97,7 @@ if (require.main === module) {
   };
   sweep();
   setInterval(sweep, 15000).unref();
+  require("./routes/backup").startAutoBackup();   // weekly automatic data backup
   const port = process.env.PORT || 4000;
   app.listen(port, () => log("info", "api_started"));
 }

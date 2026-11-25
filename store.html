@@ -35,6 +35,7 @@
 <script src="loader.js"></script>
 <link rel="stylesheet" href="loader.css">
 <script src="footer.js" defer></script>
+<script src="site-edit-frame.js" defer></script>
 <link rel="stylesheet" href="footer.css">
 <script src="mobile-nav.js" defer></script>
 <link rel="stylesheet" href="mobile-nav.css">
@@ -365,12 +366,9 @@
     #store-hero h1{ font-size: var(--m-fs-h2); line-height: var(--m-lh-h2); letter-spacing: var(--m-ls-h2); }
     #store-hero h1 + p{ margin-top: 12px; font-size: var(--m-fs-body); line-height: var(--m-lh-body); }
 
-    /* the chip + search section stops being a box so the chip row can
-       stay sticky for the whole page (its parent becomes #store-root) */
     #store-root > section[data-enter]{ display: contents; }
 
     #chip-row{
-      position: sticky; top: var(--m-header-h); z-index: 30;
       padding: 10px 28px 10px var(--m-gutter); margin: 0;
       background: var(--alt-white);
       border-bottom: 1px solid var(--alt-border);
@@ -427,11 +425,11 @@
       background: none; font-size: 11px; color: transparent; overflow: hidden; text-indent: -300px;
     }
     .pm-add:not(:disabled)::before{
-      content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--alt-black);
+      content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--alt-surface); border: 1px solid var(--alt-border);   /* light, not heavy black */
     }
     .pm-add:not(:disabled)::after{
       content: "+"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-      text-indent: 0; color: var(--alt-white); font-size: 22px; font-weight: 400; line-height: 1;
+      text-indent: 0; color: var(--alt-black); font-size: 22px; font-weight: 400; line-height: 1;
     }
     .pm-add:disabled{ min-height: 44px; }
 
@@ -737,7 +735,7 @@ let state = {
    ================================================================ */
 const chipRow = document.getElementById("chip-row");
 function renderChips(){
-  chipRow.innerHTML = CATEGORIES.map(cat => `
+  chipRow.innerHTML = CATEGORIES.filter(cat => !cat.hidden || cat.slug === state.category).map(cat => `
     <button
       class="chip shrink-0 px-5 py-2.5 rounded-full text-sm font-medium ${cat.slug === state.category ? 'bg-[var(--alt-black)] text-[var(--alt-white)]' : 'bg-[var(--alt-surface)] text-[var(--alt-black)] hover:bg-[var(--alt-border)]'}"
       data-slug="${cat.slug}">
@@ -805,7 +803,7 @@ searchInput.addEventListener("input", (e) => {
    ================================================================ */
 function getVisibleProducts(){
   let list = getStorefrontProducts().filter(p => {
-    const matchesCategory = state.category === "all" || p.tags.includes(state.category);
+    const matchesCategory = (state.category === "all" || p.tags.includes(state.category)) && (!state.collectionIds || state.collectionIds.has(String(p.id)));
     const matchesSearch = state.search === "" ||
       p.name.toLowerCase().includes(state.search) ||
       p.desc.toLowerCase().includes(state.search);
@@ -817,7 +815,8 @@ function getVisibleProducts(){
     case "popular":    list = list.slice().sort((a,b) => b.reviews - a.reviews); break;
     case "price-asc":  list = list.slice().sort((a,b) => a.price - b.price); break;
     case "price-desc": list = list.slice().sort((a,b) => b.price - a.price); break;
-    default: break; // "featured" = original curated order
+    default: // "featured" = the curated order; products the owner pinned (Admin -> Edit Website -> Store) come first
+      list = state.collectionOrder ? list.slice().sort((a,b) => state.collectionOrder.indexOf(String(a.id)) - state.collectionOrder.indexOf(String(b.id))) : SiteContent.sortPinned(list);
   }
   return list;
 }
@@ -1043,7 +1042,7 @@ function openFilterSheet(){
       </div>
       <p class="m-sheet-label">Category</p>
       <div class="m-chip-wrap">
-        ${CATEGORIES.map(c => `<button type="button" class="m-chip ${c.slug === state.category ? "on" : ""}" data-cat="${c.slug}">${c.label}</button>`).join("")}
+        ${CATEGORIES.filter(c => !c.hidden || c.slug === state.category).map(c => `<button type="button" class="m-chip ${c.slug === state.category ? "on" : ""}" data-cat="${c.slug}">${c.label}</button>`).join("")}
       </div>`;
     const n = getVisibleProducts().length;
     footer.innerHTML = `
@@ -1276,6 +1275,19 @@ function goToProduct(id, imgEl){
 const deepLinkCategory = new URLSearchParams(window.location.search).get("category");
 if (deepLinkCategory && CATEGORIES.some(c => c.slug === deepLinkCategory)) {
   state.category = deepLinkCategory;
+}
+
+// ?collection=<id> (from a "View All" link on the Collections page): show exactly that collection's products, in its order
+const deepLinkCollection = new URLSearchParams(window.location.search).get("collection");
+if (deepLinkCollection){
+  const col = SiteContent.collections().find(c => c.id === deepLinkCollection);
+  if (col){
+    const ids = SiteContent.collectionProducts(col).map(p => String(p.id));
+    state.collectionIds = new Set(ids);
+    state.collectionOrder = ids;
+    const h = document.querySelector('[data-cms="store.our-collection"]');
+    if (h){ h.removeAttribute("data-cms"); h.textContent = col.label; }
+  }
 }
 
 renderChips();

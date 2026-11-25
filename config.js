@@ -5,7 +5,9 @@
    because the admin cookie is SameSite=Strict). */
 const API_BASE_URL = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
   ? "http://localhost:4000"
-  : "";   // TODO(owner): e.g. "https://api.example.com" once the server is deployed
+  : (location.port === "5500" && /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname))
+    ? "http://" + location.hostname + ":4000"   // phone on the same Wi-Fi testing the local PC
+    : "";   // TODO(owner): e.g. "https://api.example.com" once the server is deployed
 
 const ALT_API = {
   base: API_BASE_URL,
@@ -27,6 +29,26 @@ const ALT_API = {
     return { ok: res.ok && !!(data && data.ok), status: res.status, data: data || {} };
   },
 };
+
+/* ---------------- returns switch ----------------
+   The owner turns returns on in Admin > Settings. Until then (and whenever the setting can't be read)
+   every return option on the website is hidden. The last known value is cached so pages don't flicker. */
+(function(){
+  const KEY = "alt_returns_on";
+  const root = document.documentElement;
+  const read = () => { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
+  const apply = on => root.classList.toggle("alt-returns-off", !on);
+  apply(read());
+  const style = document.createElement("style");
+  style.textContent = "html.alt-returns-off .side-link[data-view=\"returns\"], html.alt-returns-off .dash-view[data-view=\"returns\"], html.alt-returns-off [data-action=\"return\"], html.alt-returns-off [data-return], html.alt-returns-off .alt-returns-only{ display:none !important; }";
+  (document.head || root).appendChild(style);
+  if (!ALT_API.configured()) return;
+  fetch(API_BASE_URL + "/api/checkout/settings").then(r => r.json()).then(d => {
+    const on = !!(d && d.ok && d.settings && d.settings.returnsEnabled === true);
+    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) { /* ignore */ }
+    apply(on);
+  }).catch(() => { /* keep the last known value */ });
+})();
 
 /* ---------------- storage safety ----------------
    localStorage is small (~5 MB per site). When it is full, a plain setItem() throws and can break a

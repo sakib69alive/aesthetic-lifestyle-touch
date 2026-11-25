@@ -1,0 +1,215 @@
+.alt-home {
+  --reveal-gutter: clamp(14px, 4.2vw, 30px);
+  --reveal-serif: Georgia, "Times New Roman", serif;
+  --reveal-black: #0a0909;
+  --reveal-cream: #f6f0e6;
+  --reveal-header-height: 62px;
+}
+
+.alt-home #home {
+  height: auto;
+  min-height: 0;
+  display: block;
+  padding: 8px var(--reveal-gutter) 0;
+  overflow: visible;
+}
+
+.alt-home #home > .ambient-light,
+.alt-home .home-desktop-content,
+.alt-home #hero-scroll-cue {
+  display: none;
+}
+
+.home-reveal {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  min-height: clamp(410px, 120vw, 580px);
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--reveal-black);
+  color: #f8f5ef;
+}
+
+.home-reveal::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 6% 0 auto;
+  width: 18%;
+  background: linear-gradient(180deg, #29231e 0%, #d8c3a8 29%, #f4e7d3 63%, #7c6450 100%);
+  box-shadow: inset 12px 0 18px #130e0bd9, inset -2px 0 #f4e7d340;
+  mask-image: linear-gradient(to bottom, transparent, #000 32%);
+}
+
+.home-reveal::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: url("home-reveal-ribbon.jpg") right center / cover no-repeat;
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(100deg, transparent 28%, #000 86%),
+    linear-gradient(180deg, transparent 4%, #000 41%);
+  mask-composite: intersect;
+}
+
+.home-reveal-copy {
+  position: relative;
+  padding: calc(var(--reveal-header-height) + clamp(30px, 8vw, 56px))
+    clamp(20px, 5.6vw, 46px) 42px;
+}
+
+.home-reveal-eyebrow {
+  margin: 0;
+  font: 600 0.75rem/1.4 Inter, system-ui, sans-serif;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+}
+
+.home-reveal .home-reveal-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-reveal .home-reveal-eyebrow::after {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: #f8f5ef55;
+}
+
+.home-reveal h1 {
+  margin: 14px 0 0;
+  font: 400 clamp(2.2rem, 10.2vw, 4.5rem)/0.99 var(--reveal-serif);
+  letter-spacing: -0.055em;
+}
+
+.home-reveal h1 em {
+  color: #f3dec0;
+  font-weight: inherit;
+}
+
+.home-reveal-description {
+  max-width: 23ch;
+  margin: 17px 0 20px;
+  color: #eee8df;
+  font: 400 0.9375rem/1.5 Inter, system-ui, sans-serif;
+  text-wrap: pretty;
+}
+
+.home-reveal-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--reveal-cream);
+  color: #171411;
+  font: 600 0.875rem/1.2 Inter, system-ui, sans-serif;
+}
+
+.home-reveal-content {
+  display: block;
+  padding: 0 var(--reveal-gutter) 10px;
+}
+
+.home-reveal-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.home-reveal-shortcuts a {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  min-height: 69px;
+  padding: 6px 5px;
+  border: 1px solid var(--alt-border);
+  border-radius: 14px;
+  background: var(--reveal-cream);
+  color: #171411;
+  font: 500 0.8125rem/1.2 Inter, system-ui, sans-serif;
+  text-align: center;
+}
+
+.home-reveal-shortcuts svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home-reveal-editorial {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 22px clamp(20px, 5.6vw, 46px) 18px;
+  border-radius: 18px;
+  background: #e8dbcc;
+  color: #1f1a16;
+}
+
+.home-reveal-editorial::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #e8dbcc 31%, #e8dbccdf 55%, #e8dbcc00 86%),
+    url("home-reveal-arch.jpg") center / cover no-repeat;
+}
+
+.home-reveal-editorial h2 {
+  margin: 8px 0 4px;
+  font: 400 clamp(1.75rem, 7vw, 3rem)/1.02 var(--reveal-serif);
+  letter-spacing: -0.045em;
+}
+
+.home-reveal-editorial a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 600 0.875rem/1.2 Inter, system-ui, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.home-reveal a:focus-visible,
+.home-reveal-content a:focus-visible,
+.alt-home header :is(.home-reveal-brand, #wishlist-icon, .mnav-trigger, #cart-icon):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.home-reveal-cta:focus-visible {
+  outline-color: #fff6e8;
+}
+
+
+
+/* Remove reveal-full-width from the homepage body to restore the inset layout. */
+.reveal-full-width #home {
+  padding: 0;
+  background: var(--reveal-black);
+}
+
+.reveal-full-width .home-reveal {
+  min-height: clamp(450px, 132vw, 640px);
+  border-radius: 0;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+}
+
+.reveal-full-width .home-reveal-shortcuts {
+  margin: 0 calc(-1 * var(--reveal-gutter)) 14px;
+  padding: 12px var(--reveal-gutter) 16px;
+  background: var(--reveal-black);
+  border-radius: 0 0 24px 24px;
+}

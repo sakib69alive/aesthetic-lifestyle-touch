@@ -390,7 +390,7 @@
 
     /* ---- gallery: full-bleed 4:5 swipe track, counter pill + dots, no thumbnails ---- */
     #pdp-root > nav[aria-label="Breadcrumb"]{ display: none; }
-    body:has(#mnav-overlay) #pdp-root > section:first-of-type{ padding: var(--m-header-h) 0 32px; }
+    body:has(#mnav-overlay) #pdp-root > section:first-of-type{ padding: 0 0 32px; }
     #pdp-root > section:first-of-type > div{ display: block; }
     .gallery-stage{ aspect-ratio: 4 / 5; border-radius: 0; box-shadow: none; }
     .gallery-stage:hover img{ transform: none; }
@@ -411,7 +411,7 @@
     .m-gallery-dots{ display: flex; gap: 6px; position: absolute; left: 0; right: 0; bottom: 22px; justify-content: center; z-index: 4; pointer-events: none; }
     .m-gallery-dots i{ width: 6px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.55); transition: width .3s var(--m-ease), background-color .3s ease; }
     .m-gallery-dots i.on{ width: 18px; background: #fff; }
-    .expand-btn{ width: 44px; height: 44px; top: 12px; right: 12px; -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,255,255,.9); }
+    .expand-btn{ width: 44px; height: 44px; top: auto; bottom: 14px; left: 14px; right: auto; -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,255,255,.9); }
 
     /* ---- info block ---- */
     #pdp-root > section:first-of-type > div > div:last-child{ padding: 24px var(--m-gutter) 0; }
@@ -487,6 +487,31 @@
     #mobile-bar{ padding: 12px var(--m-gutter) calc(12px + var(--sab)); }
     #mobile-bar button{ height: 52px; padding: 0 20px; font-size: 15px; }
     #mobile-price{ font-size: 1rem; }
+  }
+
+  /* photo + details: two equal columns, the photo keeps a natural square shape, controls sit inside the photo,
+     and everything (photo, price, Add to Cart) fits on the first screen */
+  #thumb-row{ display: none !important; }
+  .g-arrow{ position: absolute; top: 50%; transform: translateY(-50%); z-index: 4; width: 46px; height: 46px; border-radius: 999px; border: 0; display: flex; align-items: center; justify-content: center; color: var(--alt-black); background: rgba(255,255,255,.88); box-shadow: 0 10px 28px -10px rgba(0,0,0,.4); cursor: pointer; opacity: 0; transition: opacity .25s ease, transform .25s ease, background-color .2s ease; }
+  .g-prev{ left: 16px; } .g-next{ right: 16px; }
+  .gallery-stage:hover .g-arrow, .g-arrow:focus-visible{ opacity: 1; }
+  .g-arrow:hover{ background: #fff; transform: translateY(-50%) scale(1.06); }
+  .g-dots{ position: absolute; left: 0; right: 0; bottom: 18px; z-index: 4; display: flex; gap: 8px; justify-content: center; }
+  .g-dots button{ width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: rgba(255,255,255,.6); cursor: pointer; transition: width .3s ease, background-color .2s ease; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  .g-dots button.on{ width: 24px; background: #fff; }
+  @media (max-width: 1023px){ .g-arrow, .g-dots{ display: none !important; } }
+  @media (min-width: 768px) and (max-width: 1023px){ .g-arrow{ display: flex !important; opacity: 1; } }
+  @media (min-width: 1024px){
+    nav[aria-label="Breadcrumb"]{ padding-top: 96px !important; }
+    section:has(.gallery-col){ padding-top: 4px !important; padding-bottom: 56px !important; }
+    .gallery-col, .pdp-info-col{ grid-column: span 6 / span 6 !important; }
+    .gallery-col{ position: sticky; top: 92px; align-self: start; }
+    .gallery-col .gallery-stage{ width: 100%; aspect-ratio: 1 / 1; max-height: calc(100vh - 190px); }
+    .pdp-info-col #pdp-brand-cat{ margin-bottom: 8px !important; }
+    .pdp-info-col #pdp-desc{ margin-top: 12px !important; }
+    .pdp-info-col > .h-px{ margin-top: 16px !important; }
+    .pdp-info-col #pdp-color-wrap, .pdp-info-col #pdp-size-wrap, .pdp-info-col > .mt-7{ margin-top: 16px !important; }
+    .pdp-info-col #pdp-actions{ margin-top: 20px !important; }
   }
 </style>
 <link rel="stylesheet" href="tailwind.css">
@@ -573,7 +598,7 @@
   <!-- ============================================================
        BREADCRUMB — populated by JS once the product is resolved
        ============================================================ -->
-  <nav aria-label="Breadcrumb" class="pt-28 md:pt-40 pb-2 px-6 md:px-10">
+  <nav aria-label="Breadcrumb" class="pt-28 md:pt-28 pb-2 px-6 md:px-10">
     <div id="breadcrumb" data-enter class="max-w-7xl mx-auto flex items-center gap-2 text-xs md:text-sm text-[var(--alt-muted)] font-mono flex-wrap"></div>
   </nav>
 
@@ -584,10 +609,13 @@
     <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 md:gap-14 items-start">
 
       <!-- Gallery -->
-      <div class="lg:col-span-7" data-enter>
+      <div class="lg:col-span-7 gallery-col" data-enter>
         <div class="gallery-stage" id="gallery-stage">
           <img id="main-image" src="" alt="" />
           <div class="fallback" id="main-fallback" style="display:none;"></div>
+          <button type="button" class="g-arrow g-prev" id="g-prev" aria-label="Previous photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button type="button" class="g-arrow g-next" id="g-next" aria-label="Next photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+          <div class="g-dots" id="g-dots" role="tablist" aria-label="Choose photo"></div>
           <button class="expand-btn" id="expand-btn" aria-label="View fullscreen">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0A0A0A" stroke-width="1.8">
               <path d="M8 3H4a1 1 0 0 0-1 1v4M16 3h4a1 1 0 0 1 1 1v4M8 21H4a1 1 0 0 1-1-1v-4M16 21h4a1 1 0 0 0 1-1v-4"/>
@@ -598,7 +626,7 @@
       </div>
 
       <!-- Purchase panel -->
-      <div class="lg:col-span-5 lg:sticky lg:top-28 lg:self-start" data-enter style="transition-delay:0.1s;">
+      <div class="lg:col-span-5 pdp-info-col" data-enter style="transition-delay:0.1s;">
 
         <p id="pdp-brand-cat" class="font-mono text-xs tracking-[0.2em] text-[var(--alt-muted)] uppercase mb-4"></p>
         <h1 id="pdp-name" class="font-display text-3xl md:text-[2.6rem] font-medium tracking-tight leading-[1.08]"></h1>
@@ -845,14 +873,7 @@ if (product) {
 /* ================================================================
    FEATURES — shared across every product
    ================================================================ */
-const FEATURES = [
-  { title: "Premium Materials", text: "Sourced for how they age, not just how they photograph.", icon: `<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 21V12M20 7.5L12 12 4 7.5"/>` },
-  { title: "Modern Design", text: "Shaped by restraint — nothing added that doesn't earn its place.", icon: `<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>` },
-  { title: "Long-Lasting Quality", text: "Built to outlast trends, not just the return window.", icon: `<path d="M12 21s-7.5-4.9-10-9.3C.4 8.1 2 4 6 4c2 0 3.5 1 4.5 2.6C11.5 5 13 4 15 4c4 0 5.6 4.1 4 7.7C19.5 16.1 12 21 12 21z"/>` },
-  { title: "Fast, Careful Delivery", text: "Packed the way we'd want to receive it ourselves.", icon: `<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/>` },
-  { title: "2-Year Warranty", text: "We stand behind everything we choose to sell.", icon: `<path d="M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>` },
-  { title: "Loved by Customers", text: `Rated ${product.rating} by ${product.reviews}+ people who bought this.`, icon: `<path d="M12 17.3l-5.4 3 1-6-4.6-4 6.1-.6L12 4l2.9 5.7 6.1.6-4.6 4 1 6z"/>` },
-];
+const FEATURES = productFeatures(product);
 
 function initialsAvatar(name){
   const initials = name.split(" ").map(w => w[0]).join("").slice(0,2).toUpperCase();
@@ -919,6 +940,7 @@ function setActiveImage(index){
   }, 160);
 
   thumbRow.querySelectorAll(".thumb").forEach((t, i) => t.classList.toggle("active", i === state.activeImage));
+  document.querySelectorAll("#g-dots button").forEach((d, i) => d.classList.toggle("on", i === state.activeImage));
   if (typeof mobileGalleryTo === "function" && pdpMobile.matches && mTrack) mobileGalleryTo(state.activeImage);
 }
 
@@ -930,6 +952,16 @@ thumbRow.innerHTML = product.gallery.map((src, i) => `
 thumbRow.querySelectorAll(".thumb").forEach(btn => {
   btn.addEventListener("click", () => setActiveImage(Number(btn.dataset.index)));
 });
+/* photo controls live inside the photo: arrows and dots (the thumbnail strip is hidden) */
+(function(){
+  const many = product.gallery.length > 1;
+  document.getElementById("g-prev").style.display = document.getElementById("g-next").style.display = many ? "" : "none";
+  document.getElementById("g-dots").innerHTML = many ? product.gallery.map((_, i) => `<button type="button" role="tab" aria-label="Photo ${i + 1} of ${product.gallery.length}"></button>`).join("") : "";
+  document.getElementById("g-prev").addEventListener("click", e => { e.stopPropagation(); setActiveImage(state.activeImage - 1); });
+  document.getElementById("g-next").addEventListener("click", e => { e.stopPropagation(); setActiveImage(state.activeImage + 1); });
+  document.querySelectorAll("#g-dots button").forEach((d, i) => d.addEventListener("click", e => { e.stopPropagation(); setActiveImage(i); }));
+  document.addEventListener("keydown", e => { if (!many || /input|textarea|select/i.test((e.target.tagName || "")) || document.getElementById("lightbox")?.classList.contains("open")) return; if (e.key === "ArrowLeft") setActiveImage(state.activeImage - 1); if (e.key === "ArrowRight") setActiveImage(state.activeImage + 1); });
+})();
 setActiveImage(0);
 
 document.getElementById("expand-btn").addEventListener("click", () => openLightbox(state.activeImage));
@@ -1323,13 +1355,14 @@ if (window.matchMedia("(min-width: 1024px)").matches && !window.matchMedia("(pre
 /* ================================================================
    FEATURES GRID
    ================================================================ */
+document.getElementById("features-grid").closest("section").hidden = FEATURES.length === 0;
 document.getElementById("features-grid").innerHTML = FEATURES.map((f, i) => `
   <div class="feature-card bg-[var(--alt-white)] p-7" data-reveal style="transition-delay:${i * 0.06}s;">
     <div class="w-11 h-11 rounded-full bg-[var(--alt-surface)] flex items-center justify-center mb-5">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--alt-black)" stroke-width="1.5">${f.icon}</svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--alt-black)" stroke-width="1.5">${PRODUCT_FEATURE_ICONS[f.icon] || PRODUCT_FEATURE_ICONS.Box}</svg>
     </div>
-    <h3 class="font-display text-base font-medium">${f.title}</h3>
-    <p class="mt-2 text-sm text-[var(--alt-muted)] leading-relaxed">${f.text}</p>
+    <h3 class="font-display text-base font-medium">${escapeHTML(f.title)}</h3>
+    <p class="mt-2 text-sm text-[var(--alt-muted)] leading-relaxed">${escapeHTML(f.text)}</p>
   </div>
 `).join("");
 
