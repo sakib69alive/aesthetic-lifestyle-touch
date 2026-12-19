@@ -34,6 +34,14 @@ function remove(){
   console.log("Demo data removed.");
 }
 if (process.argv.includes("--remove")){ remove(); process.exit(0); }
+/* Safety: never mix demo rows into a store that already has real customers or orders (or in production). */
+if (!process.argv.includes("--force")){
+  const real = (t, c) => has(t) && db.prepare("SELECT COUNT(*) AS n FROM " + t + " WHERE " + c + " NOT LIKE 'demo-%'").get().n;
+  if (process.env.NODE_ENV === "production" || real("orders", "id") > 0 || real("customers", "id") > 0){
+    console.error("Refusing to add demo data: this database has real orders/customers (or NODE_ENV=production). Use --force only on a throw-away copy.");
+    process.exit(1);
+  }
+}
 remove();
 
 const people = [

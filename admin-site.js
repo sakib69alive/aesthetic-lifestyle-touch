@@ -70,6 +70,7 @@
     const page = () => PAGES[pageIdx];
 
     const frame = h("iframe", { title: "Live preview of your website", loading: "lazy" });
+    frame.addEventListener("load", () => { try { const d = frame.contentDocument, s = d.createElement("style"); s.textContent = "html,body{scrollbar-width:none!important;-ms-overflow-style:none}::-webkit-scrollbar{display:none!important;width:0!important}"; d.head.appendChild(s); } catch (e) { /* cross-origin */ } });
     const stage = h("div", { class: "stage" }, frame);
     const phoneBtn = h("button", { class: "aw-btn small", onclick: () => { phone = !phone; preview.classList.toggle("phone", phone); phoneBtn.textContent = phone ? "Phone view" : "Computer view"; fit(); frame.src = frame.src; /* reload so the page picks its phone or computer layout */ } }, "Computer view");
     const openLink = h("a", { class: "aw-btn small", target: "_blank", rel: "noopener" }, "Open ↗");

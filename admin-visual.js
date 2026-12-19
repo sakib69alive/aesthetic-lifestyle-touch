@@ -47,6 +47,7 @@
 
     /* ---------------- the frame ---------------- */
     const frame = h("iframe", { title: "Your website — click anything to edit it" });
+    frame.addEventListener("load", () => { try { const d = frame.contentDocument, s = d.createElement("style"); s.textContent = "html,body{scrollbar-width:none!important;-ms-overflow-style:none}::-webkit-scrollbar{display:none!important;width:0!important}"; d.head.appendChild(s); } catch (e) { /* cross-origin */ } });
     const dev = h("div", { class: "vx-dev" }, frame);
     const stage = h("div", { class: "vx-stage" }, dev);
     function fit(){
